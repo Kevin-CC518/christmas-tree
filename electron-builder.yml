@@ -2,6 +2,7 @@ appId: com.christmastree.wallpaper
 productName: Christmas Tree
 copyright: Copyright © 2026
 asar: true
+electronDist: node_modules/electron/dist
 directories:
   output: release
   buildResources: assets
@@ -9,11 +10,6 @@ files:
   - dist/**/*
   - electron/**/*
   - assets/**/*
-  - node_modules/electron-store/**/*
-  - node_modules/ajv/**/*
-  - node_modules/ajv-formats/**/*
-  - node_modules/json-schema-typed/**/*
-  - node_modules/lodash/**/*
 extraResources: []
 win:
   target:
@@ -30,7 +26,6 @@ nsis:
   createStartMenuShortcut: true
   shortcutName: Christmas Tree Wallpaper
   runAfterFinish: false
-  enableUpdate: true
 portable:
   artifactName: ChristmasTree-Portable-${version}.exe
 mac:

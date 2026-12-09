@@ -17,31 +17,7 @@ export default defineConfig(({ mode }) => {
         assetsDir: 'assets',
         sourcemap: mode === 'development',
         minify: 'esbuild',
-        chunkSizeWarningLimit: 600,
-        rollupOptions: {
-          output: {
-            manualChunks(id) {
-              if (id.includes('node_modules')) {
-                if (id.includes('@mediapipe')) {
-                  return 'mediapipe-vendor';
-                }
-                if (id.includes('@react-three/postprocessing') || id.includes('postprocessing')) {
-                  return 'postprocessing-vendor';
-                }
-                if (id.includes('@react-three')) {
-                  return 'r3f-vendor';
-                }
-                if (id.includes('three')) {
-                  return 'three-vendor';
-                }
-                if (id.includes('react') || id.includes('scheduler')) {
-                  return 'react-vendor';
-                }
-                return 'other-vendor';
-              }
-            }
-          }
-        }
+        chunkSizeWarningLimit: 600
       },
       plugins: [react(), tailwindcss()],
       resolve: {

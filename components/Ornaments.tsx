@@ -160,7 +160,7 @@ export const Ornaments: React.FC<OrnamentsProps> = ({ mode, count = OrnConfig.CO
 
       <instancedMesh ref={giftsRef} args={[undefined, undefined, giftsData.length]}>
         <boxGeometry args={[1, 1, 1]} />
-        <meshStandardMaterial roughness={0.3} metalness={0.5} color="#white" />
+        <meshStandardMaterial roughness={0.3} metalness={0.5} color="#ffffff" />
       </instancedMesh>
 
       <instancedMesh ref={lightsRef} args={[undefined, undefined, lightsData.length]}>
