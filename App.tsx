@@ -63,6 +63,7 @@ export default function App() {
   const [isBlurred, setIsBlurred] = useState(false);
   const [isDocumentHidden, setIsDocumentHidden] = useState(false);
   const [isWeHidden, setIsWeHidden] = useState(false);
+  const [appVersion, setAppVersion] = useState('');
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const cameraApiRef = useRef<CameraControlsApi | null>(null);
@@ -125,6 +126,18 @@ export default function App() {
       events.forEach((e) => window.removeEventListener(e, reset));
     };
   }, [settings?.idleThreshold]);
+
+  useEffect(() => {
+    const api = (window as any).electronAPI;
+    if (!api?.onOpenSettings) return;
+    return api.onOpenSettings(() => setShowSettings(true));
+  }, []);
+
+  useEffect(() => {
+    const api = (window as any).electronAPI;
+    if (!api?.getAppVersion) return;
+    api.getAppVersion().then((version: string) => setAppVersion(version));
+  }, []);
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -374,6 +387,9 @@ export default function App() {
               </button>
             </div>
             <p className="mt-4 text-xs text-[#4FC3F7]/50">鼠标穿透请在系统托盘切换</p>
+            {appVersion && (
+              <p className="mt-1 text-xs text-[#4FC3F7]/40">Christmas Tree v{appVersion}</p>
+            )}
           </div>
         </div>
       )}

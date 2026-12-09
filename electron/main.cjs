@@ -121,19 +121,19 @@ function createTray() {
       {
         label: '手势控制',
         submenu: [
-          { label: '全部开启', type: 'radio', checked: gestureMode === 'all', click: () => { store.set('gestureMode', 'all'); broadcastSetting('gestureMode', 'all'); } },
-          { label: '仅摄像头', type: 'radio', checked: gestureMode === 'camera', click: () => { store.set('gestureMode', 'camera'); broadcastSetting('gestureMode', 'camera'); } },
-          { label: '仅鼠标', type: 'radio', checked: gestureMode === 'mouse', click: () => { store.set('gestureMode', 'mouse'); broadcastSetting('gestureMode', 'mouse'); } },
-          { label: '仅键盘', type: 'radio', checked: gestureMode === 'keyboard', click: () => { store.set('gestureMode', 'keyboard'); broadcastSetting('gestureMode', 'keyboard'); } },
-          { label: '全部关闭', type: 'radio', checked: gestureMode === 'none', click: () => { store.set('gestureMode', 'none'); broadcastSetting('gestureMode', 'none'); } },
+          { label: '全部开启', type: 'radio', checked: gestureMode === 'all', click: () => updateSetting('gestureMode', 'all') },
+          { label: '仅摄像头', type: 'radio', checked: gestureMode === 'camera', click: () => updateSetting('gestureMode', 'camera') },
+          { label: '仅鼠标', type: 'radio', checked: gestureMode === 'mouse', click: () => updateSetting('gestureMode', 'mouse') },
+          { label: '仅键盘', type: 'radio', checked: gestureMode === 'keyboard', click: () => updateSetting('gestureMode', 'keyboard') },
+          { label: '全部关闭', type: 'radio', checked: gestureMode === 'none', click: () => updateSetting('gestureMode', 'none') },
         ],
       },
       {
         label: '颜色主题',
         submenu: [
-          { label: '❄️ 冰蓝银白', type: 'radio', checked: theme === 'iceBlue', click: () => { store.set('theme', 'iceBlue'); broadcastSetting('theme', 'iceBlue'); } },
-          { label: '🎨 金红圣诞', type: 'radio', checked: theme === 'goldRed', click: () => { store.set('theme', 'goldRed'); broadcastSetting('theme', 'goldRed'); } },
-          { label: '🌙 深蓝夜空', type: 'radio', checked: theme === 'sapphire', click: () => { store.set('theme', 'sapphire'); broadcastSetting('theme', 'sapphire'); } },
+          { label: '❄️ 冰蓝银白', type: 'radio', checked: theme === 'iceBlue', click: () => updateSetting('theme', 'iceBlue') },
+          { label: '🎨 金红圣诞', type: 'radio', checked: theme === 'goldRed', click: () => updateSetting('theme', 'goldRed') },
+          { label: '🌙 深蓝夜空', type: 'radio', checked: theme === 'sapphire', click: () => updateSetting('theme', 'sapphire') },
         ],
       },
       {
@@ -145,8 +145,7 @@ function createTray() {
             title: '选择照片文件夹',
           });
           if (!result.canceled && result.filePaths.length > 0) {
-            store.set('photoFolder', result.filePaths[0]);
-            broadcastSetting('photoFolder', result.filePaths[0]);
+            updateSetting('photoFolder', result.filePaths[0]);
             const photos = readPhotoFolder(result.filePaths[0]);
             mainWindow.webContents.send('photos:loaded', photos);
           }
@@ -158,10 +157,7 @@ function createTray() {
         type: 'checkbox',
         checked: store.get('clickThrough'),
         click: (item) => {
-          store.set('clickThrough', item.checked);
-          applyClickThrough(item.checked);
-          broadcastSetting('clickThrough', item.checked);
-          updateTrayTooltip();
+          updateSetting('clickThrough', item.checked);
           if (mainWindow) {
             if (item.checked) {
               mainWindow.blur();
@@ -177,8 +173,7 @@ function createTray() {
         type: 'checkbox',
         checked: store.get('alwaysOnTop'),
         click: (item) => {
-          store.set('alwaysOnTop', item.checked);
-          if (mainWindow) mainWindow.setAlwaysOnTop(item.checked, 'screen-saver');
+          updateSetting('alwaysOnTop', item.checked);
         },
       },
       {
@@ -186,11 +181,23 @@ function createTray() {
         type: 'checkbox',
         checked: store.get('autoStart'),
         click: (item) => {
-          store.set('autoStart', item.checked);
-          app.setLoginItemSettings({ openAtLogin: item.checked });
+          updateSetting('autoStart', item.checked);
+          if (app.isPackaged) {
+            app.setLoginItemSettings({ openAtLogin: item.checked });
+          }
         },
       },
       { type: 'separator' },
+      {
+        label: '⚙ 设置...',
+        click: () => {
+          if (!mainWindow) return;
+          if (store.get('clickThrough')) updateSetting('clickThrough', false);
+          mainWindow.show();
+          mainWindow.focus();
+          mainWindow.webContents.send('ui:openSettings');
+        },
+      },
       {
         label: '🔄 重新加载',
         click: () => { if (mainWindow) mainWindow.reload(); },
@@ -224,6 +231,22 @@ function broadcastSetting(key, value) {
   }
 }
 
+function updateSetting(key, value) {
+  store.set(key, value);
+  if (key === 'clickThrough') applyClickThrough(Boolean(value));
+  if (key === 'alwaysOnTop' && mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.setAlwaysOnTop(Boolean(value), 'screen-saver');
+  }
+  broadcastSetting(key, value);
+  updateTrayTooltip();
+  rebuildTrayMenu?.();
+}
+
+function applyAutoStart() {
+  if (!app.isPackaged) return;
+  app.setLoginItemSettings({ openAtLogin: Boolean(store.get('autoStart')) });
+}
+
 function readPhotoFolder(folderPath) {
   try {
     const files = fs.readdirSync(folderPath);
@@ -248,6 +271,7 @@ function readPhotoFolder(folderPath) {
 function setupIPC() {
   ipcMain.handle('settings:get', () => store.store);
 
+  ipcMain.handle('app:version', () => app.getVersion());
   ipcMain.handle('settings:set', (_e, key, value) => {
     store.set(key, value);
     if (key === 'clickThrough') applyClickThrough(Boolean(value));
@@ -305,6 +329,7 @@ app.whenReady().then(() => {
   createTray();
   setupIPC();
   setupPowerMonitor();
+  applyAutoStart();
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {

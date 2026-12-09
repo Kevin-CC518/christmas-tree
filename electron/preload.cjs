@@ -5,6 +5,13 @@ contextBridge.exposeInMainWorld('electronAPI', {
   setSetting: (key, value) => ipcRenderer.invoke('settings:set', key, value),
   readPhotoFolder: (folderPath) => ipcRenderer.invoke('photos:readFolder', folderPath),
   updateTray: () => ipcRenderer.invoke('tray:update'),
+  getAppVersion: () => ipcRenderer.invoke('app:version'),
+
+  onOpenSettings: (callback) => {
+    const handler = () => callback();
+    ipcRenderer.on('ui:openSettings', handler);
+    return () => ipcRenderer.removeListener('ui:openSettings', handler);
+  },
 
   onSettingsInit: (callback) => {
     const handler = (_e, settings) => callback(settings);
