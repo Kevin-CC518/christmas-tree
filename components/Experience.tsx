@@ -1,130 +1,249 @@
-
-import React, { useRef } from 'react';
-import { Environment, OrbitControls, ContactShadows } from '@react-three/drei';
+import React, { useRef, useMemo, useEffect } from 'react';
+import { OrbitControls, ContactShadows } from '@react-three/drei';
 import { EffectComposer, Bloom, Vignette, Noise } from '@react-three/postprocessing';
 import { BlendFunction } from 'postprocessing';
-import { useFrame } from '@react-three/fiber';
+import { useFrame, useThree } from '@react-three/fiber';
+import * as THREE from 'three';
 import { Foliage } from './Foliage';
 import { Ornaments } from './Ornaments';
 import { Polaroids } from './Polaroids';
 import { TreeStar } from './TreeStar';
 import { TreeMode } from '../types';
+import { CAMERA, COLORS, FOLIAGE as FOILAGE_CONFIG } from '../constants';
+
+interface HandPositionData {
+  x: number;
+  y: number;
+  detected: boolean;
+}
 
 interface ExperienceProps {
   mode: TreeMode;
-  handPosition: { x: number; y: number; detected: boolean };
+  handPosition: HandPositionData;
   uploadedPhotos: string[];
   twoHandsDetected: boolean;
   onClosestPhotoChange?: (photoUrl: string | null) => void;
+  isSystemPaused?: boolean;
+  particleCount?: number;
 }
 
-export const Experience: React.FC<ExperienceProps> = ({ mode, handPosition, uploadedPhotos, twoHandsDetected, onClosestPhotoChange }) => {
-  const controlsRef = useRef<any>(null);
+function createGradientEnvironment(): THREE.CubeTexture {
+  const size = 64;
+  const faceCanvas = document.createElement('canvas');
+  faceCanvas.width = size;
+  faceCanvas.height = size;
+  const ctx = faceCanvas.getContext('2d')!;
 
-  // Update camera rotation based on hand position
-  useFrame((_, delta) => {
-    if (controlsRef.current && handPosition.detected) {
-      const controls = controlsRef.current;
-      
-      // Map hand position to spherical coordinates
-      // x: 0 (left) to 1 (right) -> azimuthal angle (horizontal rotation)
-      // y: 0 (top) to 1 (bottom) -> polar angle (vertical tilt)
-      
-      // Target azimuthal angle: increased range for larger rotation
-      const targetAzimuth = (handPosition.x - 0.5) * Math.PI * 3; // Increased from 2 to 3
-      
-      // Adjust Y mapping so natural hand position gives best view
-      // Offset Y so hand at 0.4-0.5 range gives centered view
-      const adjustedY = (handPosition.y - 0.2) * 2.0; // Increased sensitivity from 1.5 to 2.0
-      const clampedY = Math.max(0, Math.min(1, adjustedY)); // Clamp to 0-1
-      
-      // Target polar angle: PI/4 to PI/1.8 (constrained vertical angle)
-      const minPolar = Math.PI / 4;
-      const maxPolar = Math.PI / 1.8;
-      const targetPolar = minPolar + clampedY * (maxPolar - minPolar);
-      
-      // Get current angles
-      const currentAzimuth = controls.getAzimuthalAngle();
-      const currentPolar = controls.getPolarAngle();
-      
-      // Calculate angle differences (handle wrapping for azimuth)
-      let azimuthDiff = targetAzimuth - currentAzimuth;
-      if (azimuthDiff > Math.PI) azimuthDiff -= Math.PI * 2;
-      if (azimuthDiff < -Math.PI) azimuthDiff += Math.PI * 2;
-      
-      // Smoothly interpolate angles
-      const lerpSpeed = 8; // Increased from 5 to 8 for faster response
-      const newAzimuth = currentAzimuth + azimuthDiff * delta * lerpSpeed;
-      const newPolar = currentPolar + (targetPolar - currentPolar) * delta * lerpSpeed;
-      
-      // Calculate new camera position in spherical coordinates
-      const radius = controls.getDistance();
-      const targetY = 4; // Tree center height
-      
-      const x = radius * Math.sin(newPolar) * Math.sin(newAzimuth);
-      const y = targetY + radius * Math.cos(newPolar);
-      const z = radius * Math.sin(newPolar) * Math.cos(newAzimuth);
-      
-      // Update camera position and target
-      controls.object.position.set(x, y, z);
-      controls.target.set(0, targetY, 0);
-      controls.update();
+  const gradient = ctx.createLinearGradient(0, 0, 0, size);
+  gradient.addColorStop(0.0, '#E0F4FF');
+  gradient.addColorStop(0.3, '#7EC8E3');
+  gradient.addColorStop(0.6, '#1a3a5a');
+  gradient.addColorStop(1.0, '#020810');
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, size, size);
+
+  const pxCanvas = faceCanvas;
+  const nxCanvas = document.createElement('canvas'); nxCanvas.width = size; nxCanvas.height = size;
+  const nyCanvas = document.createElement('canvas'); nyCanvas.width = size; nyCanvas.height = size;
+  const pyCanvas = document.createElement('canvas'); pyCanvas.width = size; pyCanvas.height = size;
+  const nzCanvas = document.createElement('canvas'); nzCanvas.width = size; nzCanvas.height = size;
+  const pzCanvas = document.createElement('canvas'); pzCanvas.width = size; pzCanvas.height = size;
+
+  const ctxN = nxCanvas.getContext('2d')!;
+  const ctxNy = nyCanvas.getContext('2d')!;
+  const ctxPy = pyCanvas.getContext('2d')!;
+  const ctxNz = nzCanvas.getContext('2d')!;
+  const ctxPz = pzCanvas.getContext('2d')!;
+
+  const skyGrad = ctxNy.createLinearGradient(0, 0, 0, size);
+  skyGrad.addColorStop(0.0, '#E0F4FF');
+  skyGrad.addColorStop(0.5, '#4FC3F7');
+  skyGrad.addColorStop(1.0, '#1a3a5a');
+  ctxNy.fillStyle = skyGrad; ctxNy.fillRect(0, 0, size, size);
+
+  const groundGrad = ctxPy.createLinearGradient(0, 0, 0, size);
+  groundGrad.addColorStop(0.0, '#1a3a5a');
+  groundGrad.addColorStop(1.0, '#020810');
+  ctxPy.fillStyle = groundGrad; ctxPy.fillRect(0, 0, size, size);
+
+  const sideGrad = ctxN.createLinearGradient(0, 0, 0, size);
+  sideGrad.addColorStop(0.0, '#7EC8E3');
+  sideGrad.addColorStop(0.5, '#1a3a5a');
+  sideGrad.addColorStop(1.0, '#020810');
+  ctxN.fillStyle = sideGrad; ctxN.fillRect(0, 0, size, size);
+  ctxNz.fillStyle = sideGrad; ctxNz.fillRect(0, 0, size, size);
+
+  const sideGrad2 = ctxPz.createLinearGradient(0, 0, 0, size);
+  sideGrad2.addColorStop(0.0, '#B3E5FC');
+  sideGrad2.addColorStop(0.5, '#2196F3');
+  sideGrad2.addColorStop(1.0, '#0D2833');
+  ctxPz.fillStyle = sideGrad2; ctxPz.fillRect(0, 0, size, size);
+
+  const tex = new THREE.CubeTexture([
+    new THREE.CanvasTexture(pxCanvas),
+    new THREE.CanvasTexture(nxCanvas),
+    new THREE.CanvasTexture(nyCanvas),
+    new THREE.CanvasTexture(pyCanvas),
+    new THREE.CanvasTexture(pzCanvas),
+    new THREE.CanvasTexture(nzCanvas),
+  ]);
+  tex.needsUpdate = true;
+  return tex;
+}
+
+const isLowPerformanceDevice = () => {
+  if (typeof navigator === 'undefined') return false;
+  const cores = navigator.hardwareConcurrency || 4;
+  const memory = (navigator as { deviceMemory?: number }).deviceMemory || 4;
+  return cores <= 4 && memory <= 2;
+};
+
+export const Experience: React.FC<ExperienceProps> = ({
+  mode,
+  handPosition,
+  uploadedPhotos,
+  twoHandsDetected,
+  onClosestPhotoChange,
+  isSystemPaused,
+  particleCount,
+}) => {
+  const controlsRef = useRef<OrbitControls | null>(null);
+  const isLowPerf = isLowPerformanceDevice();
+  const { scene, gl } = useThree();
+
+  useEffect(() => {
+    if (!scene.environment) {
+      const rawEnv = createGradientEnvironment();
+      const pmrem = new THREE.PMREMGenerator(gl);
+      const envMap = pmrem.fromEquirectangular(
+        (() => {
+          const equiCanvas = document.createElement('canvas');
+          equiCanvas.width = 512;
+          equiCanvas.height = 256;
+          const ec = equiCanvas.getContext('2d')!;
+          const g = ec.createLinearGradient(0, 0, 0, 256);
+          g.addColorStop(0.0, '#E0F4FF');
+          g.addColorStop(0.25, '#7EC8E3');
+          g.addColorStop(0.5, '#2196F3');
+          g.addColorStop(0.75, '#0D2833');
+          g.addColorStop(1.0, '#020810');
+          ec.fillStyle = g;
+          ec.fillRect(0, 0, 512, 256);
+
+          const stars = '#FFFFFF';
+          for (let i = 0; i < 80; i++) {
+            const sx = Math.random() * 512;
+            const sy = Math.random() * 100;
+            const sr = Math.random() * 1.5 + 0.5;
+            ec.fillStyle = stars;
+            ec.globalAlpha = Math.random() * 0.8 + 0.2;
+            ec.beginPath();
+            ec.arc(sx, sy, sr, 0, Math.PI * 2);
+            ec.fill();
+          }
+          ec.globalAlpha = 1;
+
+          return new THREE.CanvasTexture(equiCanvas);
+        })()
+      ).texture;
+      pmrem.dispose();
+      rawEnv.dispose();
+      scene.environment = envMap;
     }
+  }, [scene, gl]);
+
+  useFrame((_, delta) => {
+    if (isSystemPaused) return;
+
+    const controls = controlsRef.current;
+    if (!controls || !handPosition.detected) return;
+
+    const { HAND_LERP_SPEED, TREE_CENTER_Y, MIN_POLAR, MAX_POLAR, AZIMUTH_RANGE } = CAMERA;
+
+    const targetAzimuth = (handPosition.x - 0.5) * AZIMUTH_RANGE;
+
+    const adjustedY = (handPosition.y - 0.2) * 2.0;
+    const clampedY = Math.max(0, Math.min(1, adjustedY));
+    const targetPolar = MIN_POLAR + clampedY * (MAX_POLAR - MIN_POLAR);
+
+    const currentAzimuth = controls.getAzimuthalAngle();
+    const currentPolar = controls.getPolarAngle();
+
+    let azimuthDiff = targetAzimuth - currentAzimuth;
+    if (azimuthDiff > Math.PI) azimuthDiff -= Math.PI * 2;
+    if (azimuthDiff < -Math.PI) azimuthDiff += Math.PI * 2;
+
+    const lerpFactor = HAND_LERP_SPEED * delta;
+    const newAzimuth = currentAzimuth + azimuthDiff * lerpFactor;
+    const newPolar = currentPolar + (targetPolar - currentPolar) * lerpFactor;
+
+    const radius = controls.getDistance();
+    const x = radius * Math.sin(newPolar) * Math.sin(newAzimuth);
+    const y = TREE_CENTER_Y + radius * Math.cos(newPolar);
+    const z = radius * Math.sin(newPolar) * Math.cos(newAzimuth);
+
+    controls.object.position.set(x, y, z);
+    controls.target.set(0, TREE_CENTER_Y, 0);
+    controls.update();
   });
+
   return (
     <>
-      <OrbitControls 
+      <OrbitControls
         ref={controlsRef}
-        enablePan={false} 
-        minPolarAngle={Math.PI / 4} 
-        maxPolarAngle={Math.PI / 1.8}
-        minDistance={10}
-        maxDistance={30}
+        enablePan={false}
+        minPolarAngle={CAMERA.MIN_POLAR}
+        maxPolarAngle={CAMERA.MAX_POLAR}
+        minDistance={CAMERA.MIN_DISTANCE}
+        maxDistance={CAMERA.MAX_DISTANCE}
         enableDamping
         dampingFactor={0.05}
         enabled={true}
       />
 
-      {/* Lighting Setup for Maximum Luxury */}
-      <Environment preset="lobby" background={false} blur={0.8} />
-      
-      <ambientLight intensity={0.2} color="#004422" />
-      <spotLight 
-        position={[10, 20, 10]} 
-        angle={0.2} 
-        penumbra={1} 
-        intensity={2} 
-        color="#fff5cc" 
-        castShadow 
+      <ambientLight intensity={0.25} color="#1a3a5a" />
+      <spotLight
+        position={[10, 20, 10]}
+        angle={0.2}
+        penumbra={1}
+        intensity={2}
+        color="#E0F4FF"
+        castShadow
       />
-      <pointLight position={[-10, 5, -10]} intensity={1} color="#D4AF37" />
+      <pointLight position={[-10, 5, -10]} intensity={1} color={COLORS.iceBlue} />
 
       <group position={[0, -5, 0]}>
-        <Foliage mode={mode} count={12000} />
-        <Ornaments mode={mode} count={600} />
-        <Polaroids mode={mode} uploadedPhotos={uploadedPhotos} twoHandsDetected={twoHandsDetected} onClosestPhotoChange={onClosestPhotoChange} />
+        <Foliage mode={mode} count={particleCount ?? FOILAGE_CONFIG.PARTICLE_COUNT} />
+        <Ornaments mode={mode} />
+        <Polaroids
+          mode={mode}
+          uploadedPhotos={uploadedPhotos}
+          twoHandsDetected={twoHandsDetected}
+          onClosestPhotoChange={onClosestPhotoChange}
+        />
         <TreeStar mode={mode} />
-        
-        {/* Floor Reflections */}
-        <ContactShadows 
-          opacity={0.7} 
-          scale={30} 
-          blur={2} 
-          far={4.5} 
-          color="#000000" 
+
+        <ContactShadows
+          opacity={0.7}
+          scale={30}
+          blur={2}
+          far={4.5}
+          color="#000000"
         />
       </group>
 
-      <EffectComposer enableNormalPass={false}>
-        <Bloom 
-          luminanceThreshold={0.8} 
-          mipmapBlur 
-          intensity={1.5} 
-          radius={0.6}
-        />
-        <Vignette eskil={false} offset={0.1} darkness={0.7} />
-        <Noise opacity={0.02} blendFunction={BlendFunction.OVERLAY} />
-      </EffectComposer>
+      {!isLowPerf && (
+        <EffectComposer enableNormalPass={false}>
+          <Bloom
+            luminanceThreshold={0.8}
+            mipmapBlur
+            intensity={FOILAGE_CONFIG.BLOOM_INTENSITY}
+            radius={FOILAGE_CONFIG.BLOOM_RADIUS}
+          />
+          <Vignette eskil={false} offset={0.1} darkness={0.7} />
+          <Noise opacity={0.02} blendFunction={BlendFunction.OVERLAY} />
+        </EffectComposer>
+      )}
     </>
   );
 };

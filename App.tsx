@@ -1,39 +1,39 @@
-
-import React, { useState, Suspense, useEffect, lazy } from 'react';
+import React, { useState, Suspense, useEffect, useRef, useCallback } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { Loader } from '@react-three/drei';
 import { Experience } from './components/Experience';
 import { UIOverlay } from './components/UIOverlay';
+import { useGestureController } from './components/GestureController';
 import { TreeMode } from './types';
+import { CAMERA, LAYERS } from './constants';
+import { useWallpaperMode } from './src/hooks/useWallpaperMode';
+import { useDesktopBridge } from './src/hooks/useDesktopBridge';
+import { useKeyboardGestures } from './src/hooks/useKeyboardGestures';
 
-const GestureController = lazy(() => import('./components/GestureController').then(m => ({ default: m.GestureController })));
-
-// Simple Error Boundary to catch 3D resource loading errors (like textures)
-class ErrorBoundary extends React.Component<{children: React.ReactNode}, {hasError: boolean}> {
-  constructor(props: any) {
+class ErrorBoundary extends React.Component<{ children: React.ReactNode }, { hasError: boolean }> {
+  constructor(props: { children: React.ReactNode }) {
     super(props);
     this.state = { hasError: false };
   }
 
-  static getDerivedStateFromError(error: any) {
+  static getDerivedStateFromError(): { hasError: boolean } {
     return { hasError: true };
   }
 
-  componentDidCatch(error: any, errorInfo: any) {
-    console.error("Error loading 3D scene:", error, errorInfo);
+  componentDidCatch(error: unknown, errorInfo: unknown) {
+    console.error('Error loading 3D scene:', error, errorInfo);
   }
 
   render() {
     if (this.state.hasError) {
-      // You can customize this fallback UI
       return (
-        <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/80 text-[#D4AF37] font-serif p-8 text-center">
+        <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/80 text-[#4FC3F7] font-serif p-8 text-center">
           <div>
             <h2 className="text-2xl mb-2">Something went wrong</h2>
             <p className="opacity-70">A resource failed to load (likely a missing image). Check the console for details.</p>
-            <button 
+            <button
               onClick={() => this.setState({ hasError: false })}
-              className="mt-4 px-4 py-2 border border-[#D4AF37] hover:bg-[#D4AF37] hover:text-black transition-colors"
+              className="mt-4 px-4 py-2 border border-[#4FC3F7] hover:bg-[#4FC3F7] hover:text-black transition-colors"
             >
               Try Again
             </button>
@@ -48,28 +48,64 @@ class ErrorBoundary extends React.Component<{children: React.ReactNode}, {hasErr
 
 export default function App() {
   const [mode, setMode] = useState<TreeMode>(TreeMode.FORMED);
-  const [handPosition, setHandPosition] = useState<{ x: number; y: number; detected: boolean }>({ x: 0.5, y: 0.5, detected: false });
   const [uploadedPhotos, setUploadedPhotos] = useState<string[]>([]);
   const [isLoadingShare, setIsLoadingShare] = useState(false);
   const [isSharedView, setIsSharedView] = useState(false);
-  const [twoHandsDetected, setTwoHandsDetected] = useState(false);
   const [closestPhoto, setClosestPhoto] = useState<string | null>(null);
   const [gestureEnabled, setGestureEnabled] = useState(false);
   const [isEnablingGesture, setIsEnablingGesture] = useState(false);
+  const [gestureError, setGestureError] = useState<string | null>(null);
+  const [isSystemPaused, setIsSystemPaused] = useState(false);
+  const [showHelp, setShowHelp] = useState(false);
 
-  // Check for share parameter in URL on mount
+  const videoRef = useRef<HTMLVideoElement>(null);
+
+  const { isWallpaperEngine, isElectron } = useWallpaperMode();
+  const { settings } = useDesktopBridge();
+
+  const handleGestureError = useCallback((message: string) => {
+    setGestureError(message);
+    setIsEnablingGesture(false);
+  }, []);
+
+  const { handPosition, twoHandsDetected } = useGestureController({
+    videoRef,
+    enabled: gestureEnabled && (settings?.gestureMode === 'all' || settings?.gestureMode === 'camera' || !settings?.gestureMode),
+    onError: handleGestureError,
+  });
+
   useEffect(() => {
+    if (gestureEnabled && videoRef.current) {
+      setIsEnablingGesture(false);
+    }
+  }, [gestureEnabled]);
+
+  useEffect(() => {
+    const api = (window as any).electronAPI;
+    if (!api) return;
+
+    const unsubs: Array<() => void> = [];
+
+    unsubs.push(api.onSystemLock(() => setIsSystemPaused(true)));
+    unsubs.push(api.onSystemUnlock(() => setIsSystemPaused(false)));
+    unsubs.push(api.onSystemResume(() => setIsSystemPaused(false)));
+    unsubs.push(api.onPhotosLoaded((photos: string[]) => {
+      if (photos.length > 0) setUploadedPhotos(photos);
+    }));
+
+    return () => unsubs.forEach((u) => u());
+  }, [isElectron]);
+
+  useEffect(() => {
+    const urlParams = new URLSearchParams(window.location.search);
+    const shareId = urlParams.get('share');
+    if (!shareId) return;
+
     const loadSharedPhotos = async () => {
-      const urlParams = new URLSearchParams(window.location.search);
-      const shareId = urlParams.get('share');
-
-      if (!shareId) return;
-
       setIsSharedView(true);
       setIsLoadingShare(true);
 
       try {
-        // Try API first (works in vercel dev and production)
         try {
           const response = await fetch(`/api/share?id=${shareId}`);
           const data = await response.json();
@@ -78,11 +114,10 @@ export default function App() {
             setUploadedPhotos(data.images);
             return;
           }
-        } catch (apiError) {
+        } catch {
           console.log('API not available, trying localStorage fallback');
         }
 
-        // Fallback to localStorage if API fails (pure vite dev mode)
         const shareDataStr = localStorage.getItem(`share_${shareId}`);
         if (shareDataStr) {
           const shareData = JSON.parse(shareDataStr);
@@ -100,17 +135,17 @@ export default function App() {
     loadSharedPhotos();
   }, []);
 
-  const toggleMode = () => {
+  const toggleMode = useCallback(() => {
     setMode((prev) => (prev === TreeMode.FORMED ? TreeMode.CHAOS : TreeMode.FORMED));
-  };
+  }, []);
 
-  const handleHandPosition = (x: number, y: number, detected: boolean) => {
-    setHandPosition({ x, y, detected });
-  };
-
-  const handleTwoHandsDetected = (detected: boolean) => {
-    setTwoHandsDetected(detected);
-  };
+  const toggleGesture = useCallback(() => {
+    if (gestureEnabled) {
+      handleDisableGesture();
+    } else {
+      handleEnableGesture();
+    }
+  }, [gestureEnabled]);
 
   const handleClosestPhotoChange = (photoUrl: string | null) => {
     setClosestPhoto(photoUrl);
@@ -120,84 +155,132 @@ export default function App() {
     setUploadedPhotos(photos);
   };
 
+  const handleEnableGesture = () => {
+    setIsEnablingGesture(true);
+    setGestureError(null);
+    setGestureEnabled(true);
+  };
+
+  const handleDisableGesture = () => {
+    setGestureEnabled(false);
+    setGestureError(null);
+  };
+
+  useKeyboardGestures({
+    onToggleMode: toggleMode,
+    onToggleGesture: toggleGesture,
+    onShowHelp: () => setShowHelp((v) => !v),
+  }, true);
+
+  const effectiveDpr = isSystemPaused ? 1 : [1, settings?.particleDensity ? 2 : 2] as [number, number];
+
+  const particleCount = settings?.particleDensity || 12000;
+
   return (
-    <div className="w-full h-screen relative bg-gradient-to-b from-black via-[#001a0d] to-[#0a2f1e]">
+    <div className="w-full h-screen relative bg-gradient-to-b from-black via-[#020810] to-[#0D2833]" style={{ background: isWallpaperEngine ? 'transparent' : undefined }}>
       <ErrorBoundary>
         <Canvas
-          dpr={[1, 2]}
-          camera={{ position: [0, 4, 20], fov: 45 }}
-          gl={{ antialias: false, stencil: false, alpha: false }}
+          dpr={effectiveDpr}
+          camera={{ position: CAMERA.INITIAL_POSITION, fov: CAMERA.FOV }}
+          gl={{ antialias: false, stencil: false, alpha: isWallpaperEngine }}
           shadows
         >
           <Suspense fallback={null}>
-            <Experience mode={mode} handPosition={handPosition} uploadedPhotos={uploadedPhotos} twoHandsDetected={twoHandsDetected} onClosestPhotoChange={handleClosestPhotoChange} />
+            <Experience
+              mode={mode}
+              handPosition={handPosition}
+              uploadedPhotos={uploadedPhotos}
+              twoHandsDetected={twoHandsDetected}
+              onClosestPhotoChange={handleClosestPhotoChange}
+              isSystemPaused={isSystemPaused}
+              particleCount={particleCount}
+            />
           </Suspense>
         </Canvas>
       </ErrorBoundary>
-      
-      <Loader 
-        containerStyles={{ background: '#000' }} 
-        innerStyles={{ width: '300px', height: '10px', background: '#333' }}
-        barStyles={{ background: '#D4AF37', height: '10px' }}
-        dataStyles={{ color: '#D4AF37', fontFamily: 'Cinzel' }}
-      />
-      
-      <UIOverlay 
-        mode={mode} 
-        onToggle={toggleMode} 
-        onPhotosUpload={handlePhotosUpload} 
-        hasPhotos={uploadedPhotos.length > 0}
-        uploadedPhotos={uploadedPhotos}
-        isSharedView={isSharedView}
-        gestureEnabled={gestureEnabled}
-        onEnableGesture={() => { setIsEnablingGesture(true); setGestureEnabled(true); }}
-        onDisableGesture={() => { setGestureEnabled(false); setTwoHandsDetected(false); }}
-        isEnablingGesture={isEnablingGesture}
-      />
-      
-      {/* Loading indicator for shared photos */}
-      {isLoadingShare && (
-        <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/80">
-          <div className="text-[#D4AF37] font-serif text-xl">
-            加载分享的照片中...
+
+      {!isWallpaperEngine && (
+        <Loader
+          containerStyles={{ background: '#000' }}
+          innerStyles={{ width: '300px', height: '10px', background: '#333' }}
+          barStyles={{ background: '#4FC3F7', height: '10px' }}
+          dataStyles={{ color: '#4FC3F7', fontFamily: 'Cinzel' }}
+        />
+      )}
+
+      {!isWallpaperEngine && (
+        <UIOverlay
+          mode={mode}
+          onToggle={toggleMode}
+          onPhotosUpload={handlePhotosUpload}
+          hasPhotos={uploadedPhotos.length > 0}
+          uploadedPhotos={uploadedPhotos}
+          isSharedView={isSharedView}
+          gestureEnabled={gestureEnabled}
+          onEnableGesture={handleEnableGesture}
+          onDisableGesture={handleDisableGesture}
+          isEnablingGesture={isEnablingGesture}
+          gestureError={gestureError}
+          isWallpaperMode={isWallpaperEngine}
+        />
+      )}
+
+      {showHelp && !isWallpaperEngine && (
+        <div className="absolute inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm" onClick={() => setShowHelp(false)}>
+          <div className="bg-[#020810]/95 border-2 border-[#4FC3F7] p-8 max-w-md font-serif text-[#E0F4FF]" onClick={(e) => e.stopPropagation()}>
+            <h2 className="text-2xl mb-4 text-[#4FC3F7] font-bold">键盘快捷键</h2>
+            <ul className="space-y-2 text-sm">
+              <li><kbd className="bg-black/60 px-2 py-1 border border-[#4FC3F7]/50">Space</kbd> — 切换圣诞树模式</li>
+              <li><kbd className="bg-black/60 px-2 py-1 border border-[#4FC3F7]/50">Q</kbd> / <kbd className="bg-black/60 px-2 py-1 border border-[#4FC3F7]/50">←</kbd> — 左旋</li>
+              <li><kbd className="bg-black/60 px-2 py-1 border border-[#4FC3F7]/50">W</kbd> / <kbd className="bg-black/60 px-2 py-1 border border-[#4FC3F7]/50">→</kbd> — 右旋</li>
+              <li><kbd className="bg-black/60 px-2 py-1 border border-[#4FC3F7]/50">E</kbd> — 重置相机</li>
+              <li><kbd className="bg-black/60 px-2 py-1 border border-[#4FC3F7]/50">F</kbd> — 切换手势控制</li>
+              <li><kbd className="bg-black/60 px-2 py-1 border border-[#4FC3F7]/50">?</kbd> — 显示/隐藏帮助</li>
+            </ul>
+            <p className="mt-4 text-xs text-[#4FC3F7]/70">按任意键或点击关闭</p>
           </div>
         </div>
       )}
-      
-      {/* Gesture Control Module - lazy loaded */}
-      {gestureEnabled && (
-        <Suspense fallback={null}>
-          <GestureController 
-            currentMode={mode} 
-            onModeChange={setMode} 
-            onHandPosition={handleHandPosition} 
-            onTwoHandsDetected={handleTwoHandsDetected}
-            onReady={() => setIsEnablingGesture(false)}
-          />
-        </Suspense>
+
+      {isLoadingShare && (
+        <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/80">
+          <div className="text-[#4FC3F7] font-serif text-xl">
+            Loading shared photos...
+          </div>
+        </div>
       )}
-      
-      {/* Photo Overlay - Shows when two hands detected */}
+
+      {gestureEnabled && (
+        <div
+          className="absolute bottom-4 right-4 pointer-events-none z-50"
+          style={{ zIndex: LAYERS.CAMERA_PREVIEW }}
+        >
+          <video
+            ref={videoRef}
+            className="w-24 h-16 rounded border-2 border-[#4FC3F7]/50 object-cover"
+            style={{ transform: 'scaleX(-1)' }}
+          />
+          <div className="text-center text-[#4FC3F7] text-xs font-serif mt-1">
+            {handPosition.detected ? (twoHandsDetected ? '✓ Two hands' : 'Tracking...') : 'No hand'}
+          </div>
+        </div>
+      )}
+
       {closestPhoto && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center pointer-events-none animate-fade-in">
-          {/* Semi-transparent backdrop */}
+        <div
+          className="fixed inset-0 flex items-center justify-center pointer-events-none animate-fade-in"
+          style={{ zIndex: LAYERS.POLAROID_DISPLAY }}
+        >
           <div className="absolute inset-0 bg-black/60 backdrop-blur-sm"></div>
-          
-          {/* Polaroid frame with photo */}
+
           <div className="relative z-50 transform transition-all duration-500 ease-out animate-scale-in">
-            {/* Polaroid container */}
             <div className="bg-white p-4 pb-8 shadow-2xl" style={{ width: '60vmin', maxWidth: '600px' }}>
-              {/* Gold clip at top */}
-              <div className="absolute top-0 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-12 h-6 bg-gradient-to-b from-[#D4AF37] to-[#C5A028] rounded-sm shadow-lg"></div>
-              
-              {/* Photo */}
-              <img 
-                src={closestPhoto} 
-                alt="Selected Memory" 
+              <div className="absolute top-0 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-12 h-6 bg-gradient-to-b from-[#4FC3F7] to-[#2196F3] rounded-sm shadow-lg"></div>
+              <img
+                src={closestPhoto}
+                alt="Selected Memory"
                 className="w-full aspect-square object-cover"
               />
-              
-              {/* Text label */}
               <div className="text-center mt-4 font-serif text-gray-700 text-lg">
                 Happy Memories
               </div>

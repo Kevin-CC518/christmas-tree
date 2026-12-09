@@ -1,0 +1,13 @@
+{
+  "title": "Grand Luxury Interactive Christmas Tree",
+  "description": "交互式圣诞树 - 上传照片，手势控制，分享圣诞记忆",
+  "type": "web",
+  "preview": "preview.gif",
+  "filetype": "web",
+  "general": {
+    "supportsaudio": false,
+    "supportspause": true
+  },
+  "contentrating": "Everyone",
+  "tags": ["Christmas", "Holiday", "Interactive", "3D", "WebGL"]
+}

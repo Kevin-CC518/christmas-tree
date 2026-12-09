@@ -1,0 +1,290 @@
+const { app, BrowserWindow, Tray, Menu, ipcMain, powerMonitor, screen, nativeImage } = require('electron');
+const path = require('path');
+const fs = require('fs');
+const Store = require('electron-store').default;
+
+const store = new Store({
+  defaults: {
+    gestureMode: 'all',
+    photoFolder: null,
+    particleDensity: 12000,
+    postprocessing: true,
+    frameRate: 'unlimited',
+    autoStart: false,
+    theme: 'iceBlue',
+    alwaysOnTop: true,
+    idleThreshold: 30,
+  },
+});
+
+let mainWindow = null;
+let tray = null;
+let isQuitting = false;
+
+const isDev = process.env.NODE_ENV === 'development';
+
+function createMainWindow() {
+  const { width, height } = screen.getPrimaryDisplay().workAreaSize;
+
+  mainWindow = new BrowserWindow({
+    width,
+    height,
+    x: 0,
+    y: 0,
+    frame: false,
+    transparent: true,
+    resizable: false,
+    movable: false,
+    minimizable: false,
+    maximizable: false,
+    closable: true,
+    alwaysOnTop: store.get('alwaysOnTop'),
+    skipTaskbar: true,
+    show: false,
+    backgroundColor: '#00000000',
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: false,
+      backgroundThrottling: false,
+      spellcheck: false,
+      webgl: true,
+    },
+  });
+
+  mainWindow.setAlwaysOnTop(store.get('alwaysOnTop'), 'screen-saver');
+
+  mainWindow.once('ready-to-show', () => {
+    mainWindow.show();
+  });
+
+  mainWindow.on('closed', () => {
+    mainWindow = null;
+  });
+
+  mainWindow.webContents.on('did-finish-load', () => {
+    mainWindow.webContents.send('settings:init', store.store);
+  });
+
+  if (isDev) {
+    mainWindow.loadURL('http://localhost:3010');
+    mainWindow.webContents.openDevTools({ mode: 'detach' });
+  } else {
+    mainWindow.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));
+  }
+}
+
+function createTray() {
+  const iconPath = path.join(__dirname, '..', 'assets', 'tray-icon.png');
+
+  let icon;
+  try {
+    icon = nativeImage.createFromPath(iconPath);
+    if (icon.isEmpty()) throw new Error('empty');
+  } catch {
+    icon = nativeImage.createEmpty();
+  }
+
+  tray = new Tray(icon);
+  tray.setToolTip('Christmas Tree Wallpaper');
+
+  const updateMenu = () => {
+    const gestureMode = store.get('gestureMode');
+    const theme = store.get('theme');
+
+    const menu = Menu.buildFromTemplate([
+      {
+        label: '🎄 Christmas Tree',
+        enabled: false,
+      },
+      { type: 'separator' },
+      {
+        label: '手势控制',
+        submenu: [
+          { label: '全部开启', type: 'radio', checked: gestureMode === 'all', click: () => { store.set('gestureMode', 'all'); broadcastSetting('gestureMode', 'all'); } },
+          { label: '仅摄像头', type: 'radio', checked: gestureMode === 'camera', click: () => { store.set('gestureMode', 'camera'); broadcastSetting('gestureMode', 'camera'); } },
+          { label: '仅鼠标', type: 'radio', checked: gestureMode === 'mouse', click: () => { store.set('gestureMode', 'mouse'); broadcastSetting('gestureMode', 'mouse'); } },
+          { label: '仅键盘', type: 'radio', checked: gestureMode === 'keyboard', click: () => { store.set('gestureMode', 'keyboard'); broadcastSetting('gestureMode', 'keyboard'); } },
+          { label: '全部关闭', type: 'radio', checked: gestureMode === 'none', click: () => { store.set('gestureMode', 'none'); broadcastSetting('gestureMode', 'none'); } },
+        ],
+      },
+      {
+        label: '颜色主题',
+        submenu: [
+          { label: '❄️ 冰蓝银白', type: 'radio', checked: theme === 'iceBlue', click: () => { store.set('theme', 'iceBlue'); broadcastSetting('theme', 'iceBlue'); } },
+          { label: '🎨 金红圣诞', type: 'radio', checked: theme === 'goldRed', click: () => { store.set('theme', 'goldRed'); broadcastSetting('theme', 'goldRed'); } },
+          { label: '🌙 深蓝夜空', type: 'radio', checked: theme === 'sapphire', click: () => { store.set('theme', 'sapphire'); broadcastSetting('theme', 'sapphire'); } },
+        ],
+      },
+      {
+        label: '📷 照片文件夹...',
+        click: async () => {
+          const { dialog } = require('electron');
+          const result = await dialog.showOpenDialog(mainWindow, {
+            properties: ['openDirectory'],
+            title: '选择照片文件夹',
+          });
+          if (!result.canceled && result.filePaths.length > 0) {
+            store.set('photoFolder', result.filePaths[0]);
+            broadcastSetting('photoFolder', result.filePaths[0]);
+            const photos = readPhotoFolder(result.filePaths[0]);
+            mainWindow.webContents.send('photos:loaded', photos);
+          }
+        },
+      },
+      { type: 'separator' },
+      {
+        label: '置顶窗口',
+        type: 'checkbox',
+        checked: store.get('alwaysOnTop'),
+        click: (item) => {
+          store.set('alwaysOnTop', item.checked);
+          if (mainWindow) mainWindow.setAlwaysOnTop(item.checked, 'screen-saver');
+        },
+      },
+      {
+        label: '开机自启动',
+        type: 'checkbox',
+        checked: store.get('autoStart'),
+        click: (item) => {
+          store.set('autoStart', item.checked);
+          app.setLoginItemSettings({ openAtLogin: item.checked });
+        },
+      },
+      { type: 'separator' },
+      {
+        label: '🔄 重新加载',
+        click: () => { if (mainWindow) mainWindow.reload(); },
+      },
+      {
+        label: '❌ 退出',
+        click: () => { isQuitting = true; app.quit(); },
+      },
+    ]);
+    tray.setContextMenu(menu);
+  };
+
+  updateMenu();
+
+  tray.on('click', () => {
+    if (mainWindow) {
+      if (mainWindow.isVisible()) {
+        mainWindow.hide();
+      } else {
+        mainWindow.show();
+        mainWindow.focus();
+      }
+    }
+  });
+}
+
+function broadcastSetting(key, value) {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('settings:update', { key, value });
+  }
+}
+
+function readPhotoFolder(folderPath) {
+  try {
+    const files = fs.readdirSync(folderPath);
+    const imageExts = ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.bmp'];
+    const photos = files
+      .filter((f) => imageExts.includes(path.extname(f).toLowerCase()))
+      .slice(0, 50)
+      .map((f) => {
+        const fullPath = path.join(folderPath, f);
+        const base64 = fs.readFileSync(fullPath).toString('base64');
+        const ext = path.extname(f).toLowerCase().replace('.', '');
+        const mimeMap = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp', bmp: 'image/bmp' };
+        return `data:${mimeMap[ext] || 'image/jpeg'};base64,${base64}`;
+      });
+    return photos;
+  } catch (err) {
+    console.error('Error reading photo folder:', err);
+    return [];
+  }
+}
+
+function setupIPC() {
+  ipcMain.handle('settings:get', () => store.store);
+
+  ipcMain.handle('settings:set', (_e, key, value) => {
+    store.set(key, value);
+    broadcastSetting(key, value);
+    return true;
+  });
+
+  ipcMain.handle('photos:readFolder', async (_e, folderPath) => {
+    return readPhotoFolder(folderPath);
+  });
+
+  ipcMain.handle('tray:update', () => {
+    if (tray) {
+      tray.setToolTip(
+        `Christmas Tree\n` +
+        `手势: ${store.get('gestureMode')}\n` +
+        `主题: ${store.get('theme')}`
+      );
+    }
+  });
+}
+
+function setupPowerMonitor() {
+  powerMonitor.on('lock-screen', () => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('system:lock');
+    }
+  });
+
+  powerMonitor.on('unlock-screen', () => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('system:unlock');
+    }
+  });
+
+  powerMonitor.on('resume', () => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('system:resume');
+    }
+  });
+}
+
+app.whenReady().then(() => {
+  createMainWindow();
+  createTray();
+  setupIPC();
+  setupPowerMonitor();
+
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0) {
+      createMainWindow();
+    }
+  });
+});
+
+app.on('window-all-closed', () => {
+  if (!isQuitting && process.platform !== 'darwin') {
+    return;
+  }
+  app.quit();
+});
+
+app.on('before-quit', () => {
+  isQuitting = true;
+});
+
+if (!isDev) {
+  const gotTheLock = app.requestSingleInstanceLock();
+  if (!gotTheLock) {
+    app.quit();
+  } else {
+    app.on('second-instance', () => {
+      if (mainWindow) {
+        if (mainWindow.isMinimized()) mainWindow.restore();
+        mainWindow.show();
+        mainWindow.focus();
+      }
+    });
+  }
+}
