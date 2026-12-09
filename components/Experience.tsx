@@ -25,6 +25,7 @@ interface ExperienceProps {
   onClosestPhotoChange?: (photoUrl: string | null) => void;
   isSystemPaused?: boolean;
   particleCount?: number;
+  postprocessing?: boolean;
   controlsApiRef?: React.RefObject<CameraControlsApi | null>;
 }
 
@@ -107,6 +108,7 @@ export const Experience: React.FC<ExperienceProps> = ({
   onClosestPhotoChange,
   isSystemPaused,
   particleCount,
+  postprocessing = true,
   controlsApiRef,
 }) => {
   const controlsRef = useRef<any>(null);
@@ -133,6 +135,12 @@ export const Experience: React.FC<ExperienceProps> = ({
         controls.object.position.set(...CAMERA.INITIAL_POSITION);
         controls.target.set(0, CAMERA.TREE_CENTER_Y, 0);
         controls.update();
+      },
+      zoom: (delta: number) => {
+        const camera = controlsRef.current?.object as THREE.PerspectiveCamera | undefined;
+        if (!camera || !camera.isPerspectiveCamera) return;
+        camera.fov = THREE.MathUtils.clamp(camera.fov + delta, 25, 70);
+        camera.updateProjectionMatrix();
       },
     };
     return () => {
@@ -261,7 +269,7 @@ export const Experience: React.FC<ExperienceProps> = ({
         />
       </group>
 
-      {!isLowPerf && (
+      {!isLowPerf && postprocessing && (
         <EffectComposer enableNormalPass={false}>
           <Bloom
             luminanceThreshold={0.8}

@@ -251,6 +251,9 @@ function setupIPC() {
   ipcMain.handle('settings:set', (_e, key, value) => {
     store.set(key, value);
     if (key === 'clickThrough') applyClickThrough(Boolean(value));
+    if (key === 'alwaysOnTop' && mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.setAlwaysOnTop(Boolean(value), 'screen-saver');
+    }
     updateTrayTooltip();
     rebuildTrayMenu?.();
     broadcastSetting(key, value);

@@ -9,6 +9,7 @@ import { CAMERA, LAYERS } from './constants';
 import { useWallpaperMode } from './src/hooks/useWallpaperMode';
 import { useDesktopBridge } from './src/hooks/useDesktopBridge';
 import { useKeyboardGestures } from './src/hooks/useKeyboardGestures';
+import { useTrackpadGestures } from './src/hooks/useTrackpadGestures';
 
 class ErrorBoundary extends React.Component<{ children: React.ReactNode }, { hasError: boolean }> {
   constructor(props: { children: React.ReactNode }) {
@@ -57,12 +58,13 @@ export default function App() {
   const [gestureError, setGestureError] = useState<string | null>(null);
   const [isSystemPaused, setIsSystemPaused] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const cameraApiRef = useRef<CameraControlsApi | null>(null);
 
   const { isWallpaperEngine, isElectron } = useWallpaperMode();
-  const { settings } = useDesktopBridge();
+  const { settings, setSetting } = useDesktopBridge();
 
   const handleGestureError = useCallback((message: string | null) => {
     setGestureError(message);
@@ -176,9 +178,14 @@ export default function App() {
     onResetCamera: () => cameraApiRef.current?.reset(),
   }, true);
 
+  useTrackpadGestures({
+    onPinch: (deltaFov) => cameraApiRef.current?.zoom(deltaFov),
+    onThreeFingerTap: toggleMode,
+  });
+
   const effectiveDpr = isSystemPaused ? 1 : [1, settings?.particleDensity ? 2 : 2] as [number, number];
 
-  const particleCount = settings?.particleDensity || 12000;
+  const particleCount = settings?.particleDensity ?? 12000;
 
   return (
     <div
@@ -205,6 +212,7 @@ export default function App() {
               onClosestPhotoChange={handleClosestPhotoChange}
               isSystemPaused={isSystemPaused}
               particleCount={particleCount}
+              postprocessing={settings?.postprocessing ?? true}
               controlsApiRef={cameraApiRef}
             />
           </Suspense>
@@ -233,7 +241,75 @@ export default function App() {
           onDisableGesture={handleDisableGesture}
           isEnablingGesture={isEnablingGesture}
           gestureError={gestureError}
+          onOpenSettings={() => setShowSettings(true)}
         />
+      )}
+
+      {showSettings && !isWallpaperEngine && (
+        <div className="absolute inset-0 z-[110] flex items-center justify-center bg-black/80 backdrop-blur-sm" onClick={() => setShowSettings(false)}>
+          <div className="bg-[#020810]/95 border-2 border-[#4FC3F7] p-8 w-[min(30rem,90vw)] font-serif text-[#E0F4FF]" onClick={(e) => e.stopPropagation()}>
+            <h2 className="text-2xl mb-6 text-[#4FC3F7] font-bold">设置</h2>
+            <div className="space-y-6 text-sm">
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <span>粒子密度</span>
+                  <span className="text-[#4FC3F7] tabular-nums">{particleCount}</span>
+                </div>
+                <input
+                  type="range"
+                  min={6000}
+                  max={24000}
+                  step={2000}
+                  value={particleCount}
+                  onChange={(e) => setSetting('particleDensity', Number(e.target.value))}
+                  className="w-full accent-[#4FC3F7]"
+                />
+                <p className="mt-2 text-xs text-[#4FC3F7]/60">低配设备建议 8000–12000</p>
+              </div>
+
+              <label className="flex items-center justify-between cursor-pointer">
+                <span>后处理（辉光 / 暗角 / 噪点）</span>
+                <input
+                  type="checkbox"
+                  checked={settings?.postprocessing ?? true}
+                  onChange={(e) => setSetting('postprocessing', e.target.checked)}
+                  className="w-4 h-4 accent-[#4FC3F7]"
+                />
+              </label>
+
+              {isElectron && (
+                <label className="flex items-center justify-between cursor-pointer">
+                  <span>窗口置顶</span>
+                  <input
+                    type="checkbox"
+                    checked={settings?.alwaysOnTop ?? true}
+                    onChange={(e) => setSetting('alwaysOnTop', e.target.checked)}
+                    className="w-4 h-4 accent-[#4FC3F7]"
+                  />
+                </label>
+              )}
+            </div>
+            <div className="mt-8 flex items-center justify-between">
+              <button
+                onClick={() => {
+                  setSetting('particleDensity', 12000);
+                  setSetting('postprocessing', true);
+                  setSetting('alwaysOnTop', true);
+                }}
+                className="px-4 py-2 border border-[#4FC3F7]/50 text-[#4FC3F7]/80 text-xs hover:bg-[#4FC3F7]/10 transition-colors"
+              >
+                恢复默认
+              </button>
+              <button
+                onClick={() => setShowSettings(false)}
+                className="px-6 py-2 border-2 border-[#4FC3F7] text-[#4FC3F7] text-sm hover:bg-[#4FC3F7] hover:text-black transition-colors"
+              >
+                关闭
+              </button>
+            </div>
+            <p className="mt-4 text-xs text-[#4FC3F7]/50">鼠标穿透请在系统托盘切换</p>
+          </div>
+        </div>
       )}
 
       {showHelp && !isWallpaperEngine && (
@@ -247,6 +323,11 @@ export default function App() {
               <li><kbd className="bg-black/60 px-2 py-1 border border-[#4FC3F7]/50">E</kbd> — 重置相机</li>
               <li><kbd className="bg-black/60 px-2 py-1 border border-[#4FC3F7]/50">F</kbd> — 切换手势控制</li>
               <li><kbd className="bg-black/60 px-2 py-1 border border-[#4FC3F7]/50">?</kbd> — 显示/隐藏帮助</li>
+            </ul>
+            <h3 className="text-lg mt-6 mb-2 text-[#4FC3F7] font-bold">触控板</h3>
+            <ul className="space-y-2 text-sm">
+              <li>双指捏合 — 缩放视野（FOV）</li>
+              <li>三指轻点 — 切换圣诞树模式（触屏或支持触摸上报的触控板）</li>
             </ul>
             <p className="mt-4 text-xs text-[#4FC3F7]/70">按任意键或点击关闭</p>
           </div>

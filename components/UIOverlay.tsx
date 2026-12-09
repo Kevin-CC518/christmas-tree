@@ -13,9 +13,10 @@ interface UIOverlayProps {
   onDisableGesture: () => void;
   isEnablingGesture: boolean;
   gestureError?: string | null;
+  onOpenSettings: () => void;
 }
 
-export const UIOverlay: React.FC<UIOverlayProps> = ({ mode, onToggle, onPhotosUpload, hasPhotos, uploadedPhotos, isSharedView, gestureEnabled, onEnableGesture, onDisableGesture, isEnablingGesture, gestureError }) => {
+export const UIOverlay: React.FC<UIOverlayProps> = ({ mode, onToggle, onPhotosUpload, hasPhotos, uploadedPhotos, isSharedView, gestureEnabled, onEnableGesture, onDisableGesture, isEnablingGesture, gestureError, onOpenSettings }) => {
   const isFormed = mode === TreeMode.FORMED;
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isSharing, setIsSharing] = useState(false);
@@ -355,6 +356,16 @@ export const UIOverlay: React.FC<UIOverlayProps> = ({ mode, onToggle, onPhotosUp
             )}
           </>
         )}
+
+        {/* Settings */}
+        <button
+          onClick={onOpenSettings}
+          aria-label="设置"
+          title="设置"
+          className="w-12 h-12 rounded-full border-2 border-[#4FC3F7]/60 bg-black/70 backdrop-blur-md text-[#4FC3F7] text-xl transition-all duration-300 hover:border-[#fff] hover:bg-[#4FC3F7]/20 hover:shadow-[0_0_20px_#4FC3F7]"
+        >
+          ⚙
+        </button>
       </div>
 
       {/* Decorative Corners */}

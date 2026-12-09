@@ -19,4 +19,5 @@ export interface ParticleData {
 export interface CameraControlsApi {
   rotate: (delta: number) => void;
   reset: () => void;
+  zoom: (delta: number) => void;
 }
