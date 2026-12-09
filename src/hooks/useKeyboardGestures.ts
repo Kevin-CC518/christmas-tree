@@ -51,6 +51,10 @@ export function useKeyboardGestures(handlers: KeyboardHandlers, enabled: boolean
             handlersRef.current.onShowHelp?.();
           }
           break;
+        case 'F1':
+          e.preventDefault();
+          handlersRef.current.onShowHelp?.();
+          break;
       }
     };
 

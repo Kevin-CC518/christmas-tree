@@ -15,3 +15,8 @@ export interface ParticleData {
   speed: number;
   color: string;
 }
+
+export interface CameraControlsApi {
+  rotate: (delta: number) => void;
+  reset: () => void;
+}

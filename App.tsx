@@ -4,7 +4,7 @@ import { Loader } from '@react-three/drei';
 import { Experience } from './components/Experience';
 import { UIOverlay } from './components/UIOverlay';
 import { useGestureController } from './components/GestureController';
-import { TreeMode } from './types';
+import { TreeMode, type CameraControlsApi } from './types';
 import { CAMERA, LAYERS } from './constants';
 import { useWallpaperMode } from './src/hooks/useWallpaperMode';
 import { useDesktopBridge } from './src/hooks/useDesktopBridge';
@@ -59,6 +59,7 @@ export default function App() {
   const [showHelp, setShowHelp] = useState(false);
 
   const videoRef = useRef<HTMLVideoElement>(null);
+  const cameraApiRef = useRef<CameraControlsApi | null>(null);
 
   const { isWallpaperEngine, isElectron } = useWallpaperMode();
   const { settings } = useDesktopBridge();
@@ -170,6 +171,9 @@ export default function App() {
     onToggleMode: toggleMode,
     onToggleGesture: toggleGesture,
     onShowHelp: () => setShowHelp((v) => !v),
+    onRotateLeft: () => cameraApiRef.current?.rotate(-Math.PI / 12),
+    onRotateRight: () => cameraApiRef.current?.rotate(Math.PI / 12),
+    onResetCamera: () => cameraApiRef.current?.reset(),
   }, true);
 
   const effectiveDpr = isSystemPaused ? 1 : [1, settings?.particleDensity ? 2 : 2] as [number, number];
@@ -177,7 +181,14 @@ export default function App() {
   const particleCount = settings?.particleDensity || 12000;
 
   return (
-    <div className="w-full h-screen relative bg-gradient-to-b from-black via-[#020810] to-[#0D2833]" style={{ background: isWallpaperEngine ? 'transparent' : undefined }}>
+    <div
+      className="w-full h-screen relative bg-gradient-to-b from-black via-[#020810] to-[#0D2833]"
+      style={{ background: isWallpaperEngine ? 'transparent' : undefined }}
+      onDoubleClick={(e) => {
+        if ((e.target as HTMLElement).tagName !== 'CANVAS') return;
+        toggleMode();
+      }}
+    >
       <ErrorBoundary>
         <Canvas
           dpr={effectiveDpr}
@@ -194,6 +205,7 @@ export default function App() {
               onClosestPhotoChange={handleClosestPhotoChange}
               isSystemPaused={isSystemPaused}
               particleCount={particleCount}
+              controlsApiRef={cameraApiRef}
             />
           </Suspense>
         </Canvas>

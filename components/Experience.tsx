@@ -8,7 +8,7 @@ import { Foliage } from './Foliage';
 import { Ornaments } from './Ornaments';
 import { Polaroids } from './Polaroids';
 import { TreeStar } from './TreeStar';
-import { TreeMode } from '../types';
+import { TreeMode, type CameraControlsApi } from '../types';
 import { CAMERA, COLORS, FOLIAGE as FOILAGE_CONFIG } from '../constants';
 
 interface HandPositionData {
@@ -25,6 +25,7 @@ interface ExperienceProps {
   onClosestPhotoChange?: (photoUrl: string | null) => void;
   isSystemPaused?: boolean;
   particleCount?: number;
+  controlsApiRef?: React.RefObject<CameraControlsApi | null>;
 }
 
 function createGradientEnvironment(): THREE.CubeTexture {
@@ -106,10 +107,38 @@ export const Experience: React.FC<ExperienceProps> = ({
   onClosestPhotoChange,
   isSystemPaused,
   particleCount,
+  controlsApiRef,
 }) => {
   const controlsRef = useRef<any>(null);
   const isLowPerf = isLowPerformanceDevice();
   const { scene, gl } = useThree();
+
+  useEffect(() => {
+    if (!controlsApiRef) return;
+    controlsApiRef.current = {
+      rotate: (delta: number) => {
+        const controls = controlsRef.current;
+        if (!controls) return;
+        const offset = controls.object.position.clone().sub(controls.target);
+        const spherical = new THREE.Spherical().setFromVector3(offset);
+        spherical.theta += delta;
+        spherical.makeSafe();
+        offset.setFromSpherical(spherical);
+        controls.object.position.copy(controls.target).add(offset);
+        controls.update();
+      },
+      reset: () => {
+        const controls = controlsRef.current;
+        if (!controls) return;
+        controls.object.position.set(...CAMERA.INITIAL_POSITION);
+        controls.target.set(0, CAMERA.TREE_CENTER_Y, 0);
+        controls.update();
+      },
+    };
+    return () => {
+      controlsApiRef.current = null;
+    };
+  }, [controlsApiRef]);
 
   useEffect(() => {
     if (!scene.environment) {
