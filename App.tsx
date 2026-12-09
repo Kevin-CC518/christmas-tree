@@ -5,7 +5,7 @@ import { Experience } from './components/Experience';
 import { UIOverlay } from './components/UIOverlay';
 import { useGestureController } from './components/GestureController';
 import { TreeMode, type CameraControlsApi } from './types';
-import { CAMERA, LAYERS } from './constants';
+import { CAMERA, LAYERS, getTheme } from './constants';
 import { useWallpaperMode } from './src/hooks/useWallpaperMode';
 import { useDesktopBridge } from './src/hooks/useDesktopBridge';
 import { useKeyboardGestures } from './src/hooks/useKeyboardGestures';
@@ -64,6 +64,7 @@ export default function App() {
   const [isDocumentHidden, setIsDocumentHidden] = useState(false);
   const [isWeHidden, setIsWeHidden] = useState(false);
   const [appVersion, setAppVersion] = useState('');
+  const [updateStatus, setUpdateStatus] = useState('');
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const cameraApiRef = useRef<CameraControlsApi | null>(null);
@@ -138,6 +139,17 @@ export default function App() {
     if (!api?.getAppVersion) return;
     api.getAppVersion().then((version: string) => setAppVersion(version));
   }, []);
+
+  const handleCheckUpdate = async () => {
+    const api = (window as any).electronAPI;
+    if (!api?.checkForUpdates) return;
+    setUpdateStatus('检查中...');
+    const result = await api.checkForUpdates();
+    if (result?.status === 'dev') setUpdateStatus('开发模式或未配置更新源');
+    else if (result?.status === 'none') setUpdateStatus('已是最新版本');
+    else if (result?.status === 'available') setUpdateStatus(`发现 v${result.version}，正在下载`);
+    else setUpdateStatus('检查失败，请稍后重试');
+  };
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -264,11 +276,16 @@ export default function App() {
   const effectiveDpr = (isSystemPaused || isIdlePaused || isBlurred) ? 1 : [1, 2] as [number, number];
 
   const particleCount = settings?.particleDensity ?? 12000;
+  const themePalette = getTheme(settings?.theme);
 
   return (
     <div
       className="w-full h-screen relative bg-gradient-to-b from-black via-[#020810] to-[#0D2833]"
-      style={{ background: isWallpaperEngine ? 'transparent' : undefined }}
+      style={{
+        background: isWallpaperEngine
+          ? 'transparent'
+          : `linear-gradient(to bottom, ${themePalette.night}, ${themePalette.night} 35%, ${themePalette.deep})`,
+      }}
       onDoubleClick={(e) => {
         if ((e.target as HTMLElement).tagName !== 'CANVAS') return;
         toggleMode();
@@ -292,6 +309,7 @@ export default function App() {
               isSystemPaused={isSystemPaused}
               particleCount={particleCount}
               postprocessing={settings?.postprocessing ?? true}
+              theme={themePalette}
               controlsApiRef={cameraApiRef}
             />
           </Suspense>
@@ -386,6 +404,17 @@ export default function App() {
                 关闭
               </button>
             </div>
+            {isElectron && (
+              <div className="mt-4 flex items-center justify-between text-xs">
+                <button
+                  onClick={handleCheckUpdate}
+                  className="px-4 py-2 border border-[#4FC3F7]/50 text-[#4FC3F7]/80 hover:bg-[#4FC3F7]/10 transition-colors"
+                >
+                  检查更新
+                </button>
+                {updateStatus && <span className="text-[#4FC3F7]/60">{updateStatus}</span>}
+              </div>
+            )}
             <p className="mt-4 text-xs text-[#4FC3F7]/50">鼠标穿透请在系统托盘切换</p>
             {appVersion && (
               <p className="mt-1 text-xs text-[#4FC3F7]/40">Christmas Tree v{appVersion}</p>

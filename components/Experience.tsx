@@ -9,7 +9,7 @@ import { Ornaments } from './Ornaments';
 import { Polaroids } from './Polaroids';
 import { TreeStar } from './TreeStar';
 import { TreeMode, type CameraControlsApi } from '../types';
-import { CAMERA, COLORS, FOLIAGE as FOILAGE_CONFIG } from '../constants';
+import { CAMERA, FOLIAGE as FOILAGE_CONFIG, type ThemePalette } from '../constants';
 
 interface HandPositionData {
   x: number;
@@ -26,6 +26,7 @@ interface ExperienceProps {
   isSystemPaused?: boolean;
   particleCount?: number;
   postprocessing?: boolean;
+  theme: ThemePalette;
   controlsApiRef?: React.RefObject<CameraControlsApi | null>;
 }
 
@@ -109,6 +110,7 @@ export const Experience: React.FC<ExperienceProps> = ({
   isSystemPaused,
   particleCount,
   postprocessing = true,
+  theme,
   controlsApiRef,
 }) => {
   const controlsRef = useRef<any>(null);
@@ -238,27 +240,27 @@ export const Experience: React.FC<ExperienceProps> = ({
         enabled={true}
       />
 
-      <ambientLight intensity={0.25} color="#1a3a5a" />
+      <ambientLight intensity={0.25} color={theme.ambient} />
       <spotLight
         position={[10, 20, 10]}
         angle={0.2}
         penumbra={1}
         intensity={2}
-        color="#E0F4FF"
+        color={theme.silver}
         castShadow
       />
-      <pointLight position={[-10, 5, -10]} intensity={1} color={COLORS.iceBlue} />
+      <pointLight position={[-10, 5, -10]} intensity={1} color={theme.accent} />
 
       <group position={[0, -5, 0]}>
-        <Foliage mode={mode} count={particleCount ?? FOILAGE_CONFIG.PARTICLE_COUNT} />
-        <Ornaments mode={mode} />
+        <Foliage mode={mode} count={particleCount ?? FOILAGE_CONFIG.PARTICLE_COUNT} theme={theme} />
+        <Ornaments mode={mode} theme={theme} />
         <Polaroids
           mode={mode}
           uploadedPhotos={uploadedPhotos}
           twoHandsDetected={twoHandsDetected}
           onClosestPhotoChange={onClosestPhotoChange}
         />
-        <TreeStar mode={mode} />
+        <TreeStar mode={mode} theme={theme} />
 
         <ContactShadows
           opacity={0.7}

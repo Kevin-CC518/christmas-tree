@@ -2,16 +2,20 @@ import React, { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { TreeMode } from '../types';
-import { FOLIAGE } from '../constants';
+import { FOLIAGE, type ThemePalette } from '../constants';
 
 interface FoliageProps {
   mode: TreeMode;
   count?: number;
+  theme: ThemePalette;
 }
 
 const vertexShader = `
   uniform float uTime;
   uniform float uProgress;
+  uniform vec3 uSilver;
+  uniform vec3 uIce;
+  uniform vec3 uSapphire;
   
   attribute vec3 aChaosPos;
   attribute vec3 aTargetPos;
@@ -43,9 +47,9 @@ const vertexShader = `
     gl_PointSize = (4.0 * aRandom + 2.0) * (20.0 / -mvPosition.z);
     gl_Position = projectionMatrix * mvPosition;
 
-    vec3 silverColor = vec3(0.85, 0.92, 0.98);
-    vec3 sapphireColor = vec3(0.02, 0.12, 0.20);
-    vec3 iceColor = vec3(0.15, 0.75, 0.95);
+    vec3 silverColor = uSilver;
+    vec3 sapphireColor = uSapphire;
+    vec3 iceColor = uIce;
     
     float sparkle = sin(uTime * 5.0 + aRandom * 100.0);
     vec3 finalIce = mix(sapphireColor, iceColor, aRandom * 0.35);
@@ -85,7 +89,7 @@ const fragmentShader = `
   }
 `;
 
-export const Foliage: React.FC<FoliageProps> = ({ mode, count = FOLIAGE.PARTICLE_COUNT }) => {
+export const Foliage: React.FC<FoliageProps> = ({ mode, count = FOLIAGE.PARTICLE_COUNT, theme }) => {
   const meshRef = useRef<THREE.Points>(null);
   const progressRef = useRef(0);
 
@@ -124,7 +128,10 @@ export const Foliage: React.FC<FoliageProps> = ({ mode, count = FOLIAGE.PARTICLE
   const uniforms = useMemo(() => ({
     uTime: { value: 0 },
     uProgress: { value: 0 },
-  }), []);
+    uSilver: { value: new THREE.Color(theme.silver) },
+    uIce: { value: new THREE.Color(theme.ice) },
+    uSapphire: { value: new THREE.Color(theme.sapphire) },
+  }), [theme]);
 
   useFrame((state, delta) => {
     if (!meshRef.current) return;

@@ -6,6 +6,52 @@ export const COLORS = {
   deepNight: '#020810',
 };
 
+export type ThemeId = 'iceBlue' | 'goldRed' | 'sapphire';
+
+export interface ThemePalette {
+  accent: string;
+  silver: string;
+  ice: string;
+  sapphire: string;
+  night: string;
+  deep: string;
+  ambient: string;
+}
+
+export const THEMES: Record<ThemeId, ThemePalette> = {
+  iceBlue: {
+    accent: '#4FC3F7',
+    silver: '#D6ECF9',
+    ice: '#26BFEF',
+    sapphire: '#03334A',
+    night: '#020810',
+    deep: '#0D2833',
+    ambient: '#1A3A5A',
+  },
+  goldRed: {
+    accent: '#FFD166',
+    silver: '#FFE9B8',
+    ice: '#FF7A59',
+    sapphire: '#3A0A0A',
+    night: '#120404',
+    deep: '#2B0B0B',
+    ambient: '#3A1A12',
+  },
+  sapphire: {
+    accent: '#7FB3FF',
+    silver: '#DCE6FF',
+    ice: '#5C8DFF',
+    sapphire: '#0A1C3A',
+    night: '#020817',
+    deep: '#0A1838',
+    ambient: '#152A4A',
+  },
+};
+
+export function getTheme(id?: string | null): ThemePalette {
+  return THEMES[(id as ThemeId) ?? 'iceBlue'] ?? THEMES.iceBlue;
+}
+
 export const FOLIAGE = {
   PARTICLE_COUNT: 12000,
   HEIGHT: 12,

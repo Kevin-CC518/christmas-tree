@@ -6,6 +6,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   readPhotoFolder: (folderPath) => ipcRenderer.invoke('photos:readFolder', folderPath),
   updateTray: () => ipcRenderer.invoke('tray:update'),
   getAppVersion: () => ipcRenderer.invoke('app:version'),
+  checkForUpdates: () => ipcRenderer.invoke('app:checkUpdate'),
 
   onOpenSettings: (callback) => {
     const handler = () => callback();

@@ -2,15 +2,16 @@ import React, { useRef, useMemo } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { TreeMode } from '../types';
-import { TREE_STAR, COLORS } from '../constants';
+import { TREE_STAR, type ThemePalette } from '../constants';
 
 interface TreeStarProps {
   mode: TreeMode;
+  theme: ThemePalette;
 }
 
 const FORMED_POS = new THREE.Vector3(0, TREE_STAR.FORMED_Y, 0);
 
-export const TreeStar: React.FC<TreeStarProps> = ({ mode }) => {
+export const TreeStar: React.FC<TreeStarProps> = ({ mode, theme }) => {
   const starRef = useRef<THREE.Group>(null);
   const lightRef = useRef<THREE.PointLight>(null);
 
@@ -74,8 +75,8 @@ export const TreeStar: React.FC<TreeStarProps> = ({ mode }) => {
       <mesh>
         <extrudeGeometry args={[starShape, extrudeSettings]} />
         <meshStandardMaterial
-          color={COLORS.silver}
-          emissive="#B3E5FC"
+          color={theme.silver}
+          emissive={theme.accent}
           emissiveIntensity={2}
           metalness={0.9}
           roughness={0.1}
@@ -85,7 +86,7 @@ export const TreeStar: React.FC<TreeStarProps> = ({ mode }) => {
 
       <pointLight
         ref={lightRef}
-        color="#B3E5FC"
+        color={theme.accent}
         intensity={2}
         distance={5}
         decay={2}

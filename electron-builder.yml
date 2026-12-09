@@ -6,6 +6,10 @@ electronDist: node_modules/electron/dist
 directories:
   output: release
   buildResources: assets
+publish:
+  provider: github
+  owner: Kevin-CC518
+  repo: christmas-tree
 files:
   - dist/**/*
   - electron/**/*

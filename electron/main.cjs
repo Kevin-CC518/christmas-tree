@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Tray, Menu, ipcMain, powerMonitor, screen, nativeImage } = require('electron');
+const { app, BrowserWindow, Tray, Menu, ipcMain, powerMonitor, screen, nativeImage, dialog } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const Store = require('electron-store').default;
@@ -199,6 +199,18 @@ function createTray() {
         },
       },
       {
+        label: '⬆️ 检查更新...',
+        click: async () => {
+          const result = await checkForUpdates();
+          let message = '检查完成。';
+          if (result.status === 'dev') message = '开发模式或未配置更新源，暂不检查更新。';
+          else if (result.status === 'available') message = `发现新版本 v${result.version}，正在后台下载。`;
+          else if (result.status === 'none') message = '已是最新版本。';
+          else if (result.status === 'error') message = `检查更新失败：${result.message || '未知错误'}`;
+          dialog.showMessageBox(mainWindow, { type: 'info', title: '检查更新', message });
+        },
+      },
+      {
         label: '🔄 重新加载',
         click: () => { if (mainWindow) mainWindow.reload(); },
       },
@@ -247,6 +259,51 @@ function applyAutoStart() {
   app.setLoginItemSettings({ openAtLogin: Boolean(store.get('autoStart')) });
 }
 
+let updater = null;
+
+function getUpdater() {
+  if (updater) return updater;
+  const { autoUpdater } = require('electron-updater');
+  autoUpdater.autoDownload = true;
+  autoUpdater.autoInstallOnAppQuit = true;
+  autoUpdater.on('error', (err) => {
+    console.error('[updater]', err);
+  });
+  autoUpdater.on('update-downloaded', (info) => {
+    dialog
+      .showMessageBox(mainWindow, {
+        type: 'info',
+        title: '更新已下载',
+        message: `新版本 v${info.version} 已下载完成，是否立即重启？`,
+        buttons: ['立即重启', '稍后'],
+        defaultId: 0,
+        cancelId: 1,
+      })
+      .then(({ response }) => {
+        if (response === 0) {
+          isQuitting = true;
+          autoUpdater.quitAndInstall();
+        }
+      });
+  });
+  updater = autoUpdater;
+  return updater;
+}
+
+async function checkForUpdates() {
+  const updateConfig = path.join(process.resourcesPath, 'app-update.yml');
+  if (!app.isPackaged || !fs.existsSync(updateConfig)) {
+    return { status: 'dev' };
+  }
+  try {
+    const result = await getUpdater().checkForUpdates();
+    if (!result) return { status: 'none' };
+    return { status: 'available', version: result.updateInfo?.version };
+  } catch (err) {
+    return { status: 'error', message: String(err?.message || err) };
+  }
+}
+
 function readPhotoFolder(folderPath) {
   try {
     const files = fs.readdirSync(folderPath);
@@ -272,6 +329,7 @@ function setupIPC() {
   ipcMain.handle('settings:get', () => store.store);
 
   ipcMain.handle('app:version', () => app.getVersion());
+  ipcMain.handle('app:checkUpdate', () => checkForUpdates());
   ipcMain.handle('settings:set', (_e, key, value) => {
     store.set(key, value);
     if (key === 'clickThrough') applyClickThrough(Boolean(value));

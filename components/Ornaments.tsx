@@ -2,11 +2,12 @@ import React, { useMemo, useRef, useLayoutEffect } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { TreeMode } from '../types';
-import { ORNAMENTS as OrnConfig, COLORS } from '../constants';
+import { ORNAMENTS as OrnConfig, type ThemePalette } from '../constants';
 
 interface OrnamentsProps {
   mode: TreeMode;
   count?: number;
+  theme: ThemePalette;
 }
 
 export type OrnamentType = 'ball' | 'gift' | 'light';
@@ -29,7 +30,7 @@ interface MeshGroup {
   data: InstanceData[];
 }
 
-export const Ornaments: React.FC<OrnamentsProps> = ({ mode, count = OrnConfig.COUNT }) => {
+export const Ornaments: React.FC<OrnamentsProps> = ({ mode, count = OrnConfig.COUNT, theme }) => {
   const ballsRef = useRef<THREE.InstancedMesh | null>(null);
   const giftsRef = useRef<THREE.InstancedMesh | null>(null);
   const lightsRef = useRef<THREE.InstancedMesh | null>(null);
@@ -44,10 +45,10 @@ export const Ornaments: React.FC<OrnamentsProps> = ({ mode, count = OrnConfig.CO
 
     const { HEIGHT, MAX_RADIUS } = OrnConfig;
 
-    const iceBlue = new THREE.Color(COLORS.iceBlue);
-    const sapphire = new THREE.Color(COLORS.sapphire);
-    const silver = new THREE.Color(COLORS.silver);
-    const palette = [iceBlue, sapphire, iceBlue, silver];
+    const accent = new THREE.Color(theme.accent);
+    const sapphire = new THREE.Color(theme.sapphire);
+    const silver = new THREE.Color(theme.silver);
+    const palette = [accent, sapphire, accent, silver];
 
     for (let i = 0; i < count; i++) {
       const rnd = Math.random();
@@ -87,7 +88,7 @@ export const Ornaments: React.FC<OrnamentsProps> = ({ mode, count = OrnConfig.CO
     }
 
     return { ballsData: _balls, giftsData: _gifts, lightsData: _lights };
-  }, [count]);
+  }, [count, theme]);
 
   useLayoutEffect(() => {
     const groups: MeshGroup[] = [
