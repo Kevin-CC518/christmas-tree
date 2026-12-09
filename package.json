@@ -15,7 +15,6 @@
     "postinstall": "npm run download-model"
   },
   "dependencies": {
-    "@aws-sdk/client-s3": "^3.952.0",
     "@mediapipe/tasks-vision": "0.10.3",
     "@react-three/drei": "^10.7.7",
     "@react-three/fiber": "^9.4.0",
@@ -29,8 +28,11 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@aws-sdk/client-s3": "^3.1187.0",
+    "@aws-sdk/s3-request-presigner": "^3.1187.0",
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^22.14.0",
+    "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^5.0.0",
     "concurrently": "^10.1.0",
     "cross-env": "^10.1.0",

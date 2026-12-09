@@ -142,27 +142,19 @@ export const Foliage: React.FC<FoliageProps> = ({ mode, count = FOLIAGE.PARTICLE
       <bufferGeometry>
         <bufferAttribute
           attach="attributes-position"
-          count={count}
-          array={chaosPositions}
-          itemSize={3}
+          args={[chaosPositions, 3]}
         />
         <bufferAttribute
           attach="attributes-aChaosPos"
-          count={count}
-          array={chaosPositions}
-          itemSize={3}
+          args={[chaosPositions, 3]}
         />
         <bufferAttribute
           attach="attributes-aTargetPos"
-          count={count}
-          array={targetPositions}
-          itemSize={3}
+          args={[targetPositions, 3]}
         />
         <bufferAttribute
           attach="attributes-aRandom"
-          count={count}
-          array={randoms}
-          itemSize={1}
+          args={[randoms, 1]}
         />
       </bufferGeometry>
       <shaderMaterial

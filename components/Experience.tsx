@@ -1,5 +1,5 @@
 import React, { useRef, useMemo, useEffect } from 'react';
-import { OrbitControls, ContactShadows } from '@react-three/drei';
+import { OrbitControls as OrbitControlsImpl, ContactShadows } from '@react-three/drei';
 import { EffectComposer, Bloom, Vignette, Noise } from '@react-three/postprocessing';
 import { BlendFunction } from 'postprocessing';
 import { useFrame, useThree } from '@react-three/fiber';
@@ -86,7 +86,7 @@ function createGradientEnvironment(): THREE.CubeTexture {
     new THREE.CanvasTexture(pyCanvas),
     new THREE.CanvasTexture(pzCanvas),
     new THREE.CanvasTexture(nzCanvas),
-  ]);
+  ] as unknown as HTMLImageElement[]);
   tex.needsUpdate = true;
   return tex;
 }
@@ -107,7 +107,7 @@ export const Experience: React.FC<ExperienceProps> = ({
   isSystemPaused,
   particleCount,
 }) => {
-  const controlsRef = useRef<OrbitControls | null>(null);
+  const controlsRef = useRef<any>(null);
   const isLowPerf = isLowPerformanceDevice();
   const { scene, gl } = useThree();
 
@@ -189,7 +189,7 @@ export const Experience: React.FC<ExperienceProps> = ({
 
   return (
     <>
-      <OrbitControls
+      <OrbitControlsImpl
         ref={controlsRef}
         enablePan={false}
         minPolarAngle={CAMERA.MIN_POLAR}

@@ -63,7 +63,7 @@ export default function App() {
   const { isWallpaperEngine, isElectron } = useWallpaperMode();
   const { settings } = useDesktopBridge();
 
-  const handleGestureError = useCallback((message: string) => {
+  const handleGestureError = useCallback((message: string | null) => {
     setGestureError(message);
     setIsEnablingGesture(false);
   }, []);
@@ -221,7 +221,6 @@ export default function App() {
           onDisableGesture={handleDisableGesture}
           isEnablingGesture={isEnablingGesture}
           gestureError={gestureError}
-          isWallpaperMode={isWallpaperEngine}
         />
       )}
 
