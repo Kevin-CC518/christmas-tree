@@ -287,6 +287,17 @@ function setupPowerMonitor() {
       mainWindow.webContents.send('system:resume');
     }
   });
+
+  let lastIdle = null;
+  setInterval(() => {
+    const threshold = Number(store.get('idleThreshold')) || 30;
+    const idle = powerMonitor.getSystemIdleTime() >= threshold;
+    if (idle === lastIdle) return;
+    lastIdle = idle;
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('system:idle', idle);
+    }
+  }, 3000);
 }
 
 app.whenReady().then(() => {

@@ -59,6 +59,10 @@ export default function App() {
   const [isSystemPaused, setIsSystemPaused] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [isSystemIdle, setIsSystemIdle] = useState(false);
+  const [isBlurred, setIsBlurred] = useState(false);
+  const [isDocumentHidden, setIsDocumentHidden] = useState(false);
+  const [isWeHidden, setIsWeHidden] = useState(false);
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const cameraApiRef = useRef<CameraControlsApi | null>(null);
@@ -98,6 +102,65 @@ export default function App() {
 
     return () => unsubs.forEach((u) => u());
   }, [isElectron]);
+
+  useEffect(() => {
+    const api = (window as any).electronAPI;
+    if (api?.onSystemIdle) {
+      return api.onSystemIdle((idle: boolean) => setIsSystemIdle(idle));
+    }
+
+    // Web / Wallpaper Engine 下没有主进程，用本地无操作计时兜底
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const threshold = (settings?.idleThreshold ?? 30) * 1000;
+    const reset = () => {
+      clearTimeout(timer);
+      setIsSystemIdle(false);
+      timer = setTimeout(() => setIsSystemIdle(true), threshold);
+    };
+    const events = ['pointerdown', 'pointermove', 'wheel', 'keydown', 'touchstart'];
+    events.forEach((e) => window.addEventListener(e, reset, { passive: true }));
+    reset();
+    return () => {
+      clearTimeout(timer);
+      events.forEach((e) => window.removeEventListener(e, reset));
+    };
+  }, [settings?.idleThreshold]);
+
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const onBlur = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => setIsBlurred(true), 2000);
+    };
+    const onFocus = () => {
+      clearTimeout(timer);
+      setIsBlurred(false);
+    };
+    window.addEventListener('blur', onBlur);
+    window.addEventListener('focus', onFocus);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('blur', onBlur);
+      window.removeEventListener('focus', onFocus);
+    };
+  }, []);
+
+  useEffect(() => {
+    const onVisibilityChange = () => setIsDocumentHidden(document.hidden);
+    onVisibilityChange();
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    const weApi = (window as any).wallpaperEngineAPI;
+    const onWeVisibility = (event: { detail?: { isVisible?: boolean } }) => {
+      setIsWeHidden(event?.detail?.isVisible === false);
+    };
+    weApi?.addEventListener?.('visibility-change', onWeVisibility);
+
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      weApi?.removeEventListener?.('visibility-change', onWeVisibility);
+    };
+  }, []);
 
   useEffect(() => {
     const urlParams = new URLSearchParams(window.location.search);
@@ -183,7 +246,9 @@ export default function App() {
     onThreeFingerTap: toggleMode,
   });
 
-  const effectiveDpr = isSystemPaused ? 1 : [1, settings?.particleDensity ? 2 : 2] as [number, number];
+  const isIdlePaused = isSystemIdle && !gestureEnabled;
+  const isPaused = isSystemPaused || isIdlePaused || isDocumentHidden || isWeHidden;
+  const effectiveDpr = (isSystemPaused || isIdlePaused || isBlurred) ? 1 : [1, 2] as [number, number];
 
   const particleCount = settings?.particleDensity ?? 12000;
 
@@ -199,6 +264,7 @@ export default function App() {
       <ErrorBoundary>
         <Canvas
           dpr={effectiveDpr}
+          frameloop={isPaused ? 'never' : 'always'}
           camera={{ position: CAMERA.INITIAL_POSITION, fov: CAMERA.FOV }}
           gl={{ antialias: false, stencil: false, alpha: isWallpaperEngine }}
           shadows

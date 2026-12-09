@@ -31,6 +31,11 @@ contextBridge.exposeInMainWorld('electronAPI', {
     ipcRenderer.on('system:unlock', handler);
     return () => ipcRenderer.removeListener('system:unlock', handler);
   },
+  onSystemIdle: (callback) => {
+    const handler = (_e, idle) => callback(idle);
+    ipcRenderer.on('system:idle', handler);
+    return () => ipcRenderer.removeListener('system:idle', handler);
+  },
   onSystemResume: (callback) => {
     const handler = () => callback();
     ipcRenderer.on('system:resume', handler);
