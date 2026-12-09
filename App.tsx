@@ -1,11 +1,12 @@
 
-import React, { useState, Suspense, useEffect } from 'react';
+import React, { useState, Suspense, useEffect, lazy } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { Loader } from '@react-three/drei';
 import { Experience } from './components/Experience';
 import { UIOverlay } from './components/UIOverlay';
-import { GestureController } from './components/GestureController';
 import { TreeMode } from './types';
+
+const GestureController = lazy(() => import('./components/GestureController').then(m => ({ default: m.GestureController })));
 
 // Simple Error Boundary to catch 3D resource loading errors (like textures)
 class ErrorBoundary extends React.Component<{children: React.ReactNode}, {hasError: boolean}> {
@@ -53,6 +54,8 @@ export default function App() {
   const [isSharedView, setIsSharedView] = useState(false);
   const [twoHandsDetected, setTwoHandsDetected] = useState(false);
   const [closestPhoto, setClosestPhoto] = useState<string | null>(null);
+  const [gestureEnabled, setGestureEnabled] = useState(false);
+  const [isEnablingGesture, setIsEnablingGesture] = useState(false);
 
   // Check for share parameter in URL on mount
   useEffect(() => {
@@ -146,6 +149,10 @@ export default function App() {
         hasPhotos={uploadedPhotos.length > 0}
         uploadedPhotos={uploadedPhotos}
         isSharedView={isSharedView}
+        gestureEnabled={gestureEnabled}
+        onEnableGesture={() => { setIsEnablingGesture(true); setGestureEnabled(true); }}
+        onDisableGesture={() => { setGestureEnabled(false); setTwoHandsDetected(false); }}
+        isEnablingGesture={isEnablingGesture}
       />
       
       {/* Loading indicator for shared photos */}
@@ -157,8 +164,18 @@ export default function App() {
         </div>
       )}
       
-      {/* Gesture Control Module */}
-      <GestureController currentMode={mode} onModeChange={setMode} onHandPosition={handleHandPosition} onTwoHandsDetected={handleTwoHandsDetected} />
+      {/* Gesture Control Module - lazy loaded */}
+      {gestureEnabled && (
+        <Suspense fallback={null}>
+          <GestureController 
+            currentMode={mode} 
+            onModeChange={setMode} 
+            onHandPosition={handleHandPosition} 
+            onTwoHandsDetected={handleTwoHandsDetected}
+            onReady={() => setIsEnablingGesture(false)}
+          />
+        </Suspense>
+      )}
       
       {/* Photo Overlay - Shows when two hands detected */}
       {closestPhoto && (

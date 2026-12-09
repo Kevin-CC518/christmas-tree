@@ -8,9 +8,10 @@ interface GestureControllerProps {
   currentMode: TreeMode;
   onHandPosition?: (x: number, y: number, detected: boolean) => void;
   onTwoHandsDetected?: (detected: boolean) => void;
+  onReady?: () => void;
 }
 
-export const GestureController: React.FC<GestureControllerProps> = ({ onModeChange, currentMode, onHandPosition, onTwoHandsDetected }) => {
+export const GestureController: React.FC<GestureControllerProps> = ({ onModeChange, currentMode, onHandPosition, onTwoHandsDetected, onReady }) => {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [isLoaded, setIsLoaded] = useState(false);
@@ -66,6 +67,7 @@ export const GestureController: React.FC<GestureControllerProps> = ({ onModeChan
             videoRef.current.addEventListener("loadeddata", predictWebcam);
             setIsLoaded(true);
             setGestureStatus("Waiting for hand...");
+            onReady?.();
           }
         } catch (err) {
           console.error("Error accessing webcam:", err);

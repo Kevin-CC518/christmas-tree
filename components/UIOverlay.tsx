@@ -8,9 +8,13 @@ interface UIOverlayProps {
   hasPhotos: boolean;
   uploadedPhotos: string[];
   isSharedView: boolean;
+  gestureEnabled: boolean;
+  onEnableGesture: () => void;
+  onDisableGesture: () => void;
+  isEnablingGesture: boolean;
 }
 
-export const UIOverlay: React.FC<UIOverlayProps> = ({ mode, onToggle, onPhotosUpload, hasPhotos, uploadedPhotos, isSharedView }) => {
+export const UIOverlay: React.FC<UIOverlayProps> = ({ mode, onToggle, onPhotosUpload, hasPhotos, uploadedPhotos, isSharedView, gestureEnabled, onEnableGesture, onDisableGesture, isEnablingGesture }) => {
   const isFormed = mode === TreeMode.FORMED;
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isSharing, setIsSharing] = useState(false);
@@ -238,6 +242,38 @@ export const UIOverlay: React.FC<UIOverlayProps> = ({ mode, onToggle, onPhotosUp
           onChange={handleFileChange}
           className="hidden"
         />
+
+        {/* Mode Toggle */}
+        <button
+          onClick={onToggle}
+          className="group px-6 py-3 border-2 border-[#D4AF37] bg-black/70 backdrop-blur-md overflow-hidden transition-all duration-500 hover:shadow-[0_0_30px_#D4AF37] hover:border-[#fff] hover:bg-[#D4AF37]/20"
+        >
+          <span className="relative z-10 font-serif text-base md:text-lg text-[#D4AF37] tracking-[0.1em] group-hover:text-white transition-colors whitespace-nowrap">
+            {mode === TreeMode.FORMED ? '✨ 释放魔法' : '🎄 重置圣诞树'}
+          </span>
+        </button>
+
+        {/* Gesture Control Toggle */}
+        {!gestureEnabled ? (
+          <button
+            onClick={onEnableGesture}
+            disabled={isEnablingGesture}
+            className="group px-6 py-3 border-2 border-[#D4AF37] bg-black/70 backdrop-blur-md overflow-hidden transition-all duration-500 hover:shadow-[0_0_30px_#D4AF37] hover:border-[#fff] hover:bg-[#D4AF37]/20 disabled:opacity-50 disabled:cursor-wait"
+          >
+            <span className="relative z-10 font-serif text-base md:text-lg text-[#D4AF37] tracking-[0.1em] group-hover:text-white transition-colors whitespace-nowrap">
+              {isEnablingGesture ? '加载手势中...' : '🖐 启用手势控制'}
+            </span>
+          </button>
+        ) : (
+          <button
+            onClick={onDisableGesture}
+            className="group px-6 py-3 border-2 border-red-500 bg-black/70 backdrop-blur-md overflow-hidden transition-all duration-500 hover:shadow-[0_0_30px_rgba(239,68,68,0.5)] hover:border-[#fff] hover:bg-red-500/20"
+          >
+            <span className="relative z-10 font-serif text-base md:text-lg text-red-400 tracking-[0.1em] group-hover:text-white transition-colors whitespace-nowrap">
+              ✕ 关闭手势控制
+            </span>
+          </button>
+        )}
 
         {/* Shared View: Show "制作我的圣诞树" button */}
         {isSharedView && (

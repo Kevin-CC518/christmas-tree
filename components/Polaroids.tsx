@@ -44,7 +44,6 @@ const PolaroidItem: React.FC<{ data: PhotoData; mode: TreeMode; index: number }>
   const [texture, setTexture] = useState<THREE.Texture | null>(null);
   const [error, setError] = useState(false);
 
-  // Safe texture loading that won't crash the app if a file is missing
   useEffect(() => {
     const loader = new THREE.TextureLoader();
     loader.load(
@@ -54,77 +53,58 @@ const PolaroidItem: React.FC<{ data: PhotoData; mode: TreeMode; index: number }>
         setTexture(loadedTex);
         setError(false);
       },
-      undefined, // onProgress
+      undefined,
       (err) => {
         console.warn(`Failed to load image: ${data.url}`, err);
         setError(true);
       }
     );
   }, [data.url]);
-  
-  // Random sway offset
+
   const swayOffset = useMemo(() => Math.random() * 100, []);
+
+  const dummyObj = useMemo(() => new THREE.Object3D(), []);
+  const eulerTmp = useMemo(() => new THREE.Euler(), []);
 
   useFrame((state, delta) => {
     if (!groupRef.current) return;
 
     const isFormed = mode === TreeMode.FORMED;
     const time = state.clock.elapsedTime;
-    
-    // 1. Position Interpolation
+
     const targetPos = isFormed ? data.targetPos : data.chaosPos;
     const step = delta * data.speed;
-    
-    // Smooth lerp to target position
+
     groupRef.current.position.lerp(targetPos, step);
 
-    // 2. Rotation & Sway Logic
     if (isFormed) {
-        // Look at center but face outward
-        const dummy = new THREE.Object3D();
-        dummy.position.copy(groupRef.current.position);
-        dummy.lookAt(0, groupRef.current.position.y, 0); 
-        dummy.rotateY(Math.PI); // Flip to face out
-        
-        // Base rotation alignment
-        groupRef.current.quaternion.slerp(dummy.quaternion, step);
-        
-        // Physical Swaying (Wind)
-        // Z-axis rotation for side-to-side swing
-        const swayAngle = Math.sin(time * 2.0 + swayOffset) * 0.08;
-        // X-axis rotation for slight front-back tilt
-        const tiltAngle = Math.cos(time * 1.5 + swayOffset) * 0.05;
-        
-        groupRef.current.rotateZ(swayAngle * delta * 5); // Apply over time or directly? 
-        // For stable sway, we add to the base rotation calculated above.
-        // But since we slerp quaternion, let's just add manual rotation after slerp?
-        // Easier: Set rotation directly based on dummy + sway.
-        
-        // Calculate the "perfect" rotation
-        const currentRot = new THREE.Euler().setFromQuaternion(groupRef.current.quaternion);
-        groupRef.current.rotation.z = currentRot.z + swayAngle * 0.05; 
-        groupRef.current.rotation.x = currentRot.x + tiltAngle * 0.05;
-        
+      dummyObj.position.copy(groupRef.current.position);
+      dummyObj.lookAt(0, groupRef.current.position.y, 0);
+      dummyObj.rotateY(Math.PI);
+
+      groupRef.current.quaternion.slerp(dummyObj.quaternion, step);
+
+      const swayAngle = Math.sin(time * 2.0 + swayOffset) * 0.08;
+      const tiltAngle = Math.cos(time * 1.5 + swayOffset) * 0.05;
+
+      groupRef.current.quaternion.setFromEuler(
+        eulerTmp.setFromQuaternion(groupRef.current.quaternion)
+      );
+      const e = eulerTmp.setFromQuaternion(groupRef.current.quaternion);
+      groupRef.current.rotation.z = e.z + swayAngle * 0.05;
+      groupRef.current.rotation.x = e.x + tiltAngle * 0.05;
     } else {
-        // Chaos mode - face toward camera with gentle floating
-        // Camera position relative to scene group: [0, 9, 20]
-        const cameraPos = new THREE.Vector3(0, 9, 20);
-        const dummy = new THREE.Object3D();
-        dummy.position.copy(groupRef.current.position);
-        
-        // Make photos face the camera
-        dummy.lookAt(cameraPos);
-        
-        // Smoothly rotate to face camera
-        groupRef.current.quaternion.slerp(dummy.quaternion, delta * 3);
-        
-        // Add gentle floating wobble
-        const wobbleX = Math.sin(time * 1.5 + swayOffset) * 0.03;
-        const wobbleZ = Math.cos(time * 1.2 + swayOffset) * 0.03;
-        
-        const currentRot = new THREE.Euler().setFromQuaternion(groupRef.current.quaternion);
-        groupRef.current.rotation.x = currentRot.x + wobbleX;
-        groupRef.current.rotation.z = currentRot.z + wobbleZ;
+      dummyObj.position.copy(groupRef.current.position);
+      dummyObj.lookAt(0, 9, 20);
+
+      groupRef.current.quaternion.slerp(dummyObj.quaternion, delta * 3);
+
+      const wobbleX = Math.sin(time * 1.5 + swayOffset) * 0.03;
+      const wobbleZ = Math.cos(time * 1.2 + swayOffset) * 0.03;
+
+      const e = eulerTmp.setFromQuaternion(groupRef.current.quaternion);
+      groupRef.current.rotation.x = e.x + wobbleX;
+      groupRef.current.rotation.z = e.z + wobbleZ;
     }
   });
 
@@ -180,53 +160,51 @@ const PolaroidItem: React.FC<{ data: PhotoData; mode: TreeMode; index: number }>
 
 export const Polaroids: React.FC<PolaroidsProps> = ({ mode, uploadedPhotos, twoHandsDetected, onClosestPhotoChange }) => {
   const groupRef = useRef<THREE.Group>(null);
-  const [closestPhotoIndex, setClosestPhotoIndex] = React.useState<number>(0);
+
+  const twoHandsRef = useRef(twoHandsDetected);
+  const photosRef = useRef(uploadedPhotos);
+  const callbackRef = useRef(onClosestPhotoChange);
+
+  twoHandsRef.current = twoHandsDetected;
+  photosRef.current = uploadedPhotos;
+  callbackRef.current = onClosestPhotoChange;
 
   const photoData = useMemo(() => {
-    // Don't render any photos if none are uploaded
     if (uploadedPhotos.length === 0) {
       return [];
     }
 
     const data: PhotoData[] = [];
-    const height = 9; // Range of height on tree
-    const maxRadius = 5.0; // Slightly outside the foliage radius (which is approx 5 at bottom)
-    
+    const height = 9;
+    const maxRadius = 5.0;
+
     const count = uploadedPhotos.length;
 
     for (let i = 0; i < count; i++) {
-      // 1. Target Position
-      // Distributed nicely on the cone surface
-      const yNorm = 0.2 + (i / count) * 0.6; // Keep between 20% and 80% height
+      const yNorm = 0.2 + (i / count) * 0.6;
       const y = yNorm * height;
-      
-      // Radius decreases as we go up
-      const r = maxRadius * (1 - yNorm) + 0.8; // +0.8 to ensure it floats OUTSIDE leaves
-      
-      // Golden Angle Spiral for even distribution
-      const theta = i * 2.39996; // Golden angle in radians
-      
+
+      const r = maxRadius * (1 - yNorm) + 0.8;
+
+      const theta = i * 2.39996;
+
       const targetPos = new THREE.Vector3(
         r * Math.cos(theta),
         y,
         r * Math.sin(theta)
       );
 
-      // 2. Chaos Position - Spread out and closer to camera
-      // Camera is at [0, 4, 20], Scene group offset is [0, -5, 0]
-      // So relative to scene, camera is at y=9
-      const relativeY = 5; // Lower position for better visibility
-      const relativeZ = 20; // Camera Z
-      
-      // Create positions spread widely around camera, very close
-      const angle = (i / count) * Math.PI * 2; // Distribute evenly
-      const distance = 3 + Math.random() * 4; // Distance 3-7 units (very close)
-      const heightSpread = (Math.random() - 0.5) * 8; // Height variation -4 to +4 (more spread)
-      
+      const relativeY = 5;
+      const relativeZ = 20;
+
+      const angle = (i / count) * Math.PI * 2;
+      const distance = 3 + Math.random() * 4;
+      const heightSpread = (Math.random() - 0.5) * 8;
+
       const chaosPos = new THREE.Vector3(
-        distance * Math.cos(angle) * 1.2, // X spread wider
-        relativeY + heightSpread, // More vertical spread
-        relativeZ - 4 + distance * Math.sin(angle) * 0.5 // Very close to camera (Z ~16-19)
+        distance * Math.cos(angle) * 1.2,
+        relativeY + heightSpread,
+        relativeZ - 4 + distance * Math.sin(angle) * 0.5
       );
 
       data.push({
@@ -234,45 +212,51 @@ export const Polaroids: React.FC<PolaroidsProps> = ({ mode, uploadedPhotos, twoH
         url: uploadedPhotos[i],
         chaosPos,
         targetPos,
-        speed: 0.8 + Math.random() * 1.5 // Variable speed
+        speed: 0.8 + Math.random() * 1.5
       });
     }
     return data;
   }, [uploadedPhotos]);
 
-  // Update closest photo every frame when two hands are detected
+  const photoDataRef = useRef(photoData);
+  photoDataRef.current = photoData;
+
+  const worldPosTmp = useMemo(() => new THREE.Vector3(), []);
+  const lastNotifiedRef = useRef<string | null>(null);
+
   useFrame((state) => {
-    if (twoHandsDetected && groupRef.current && photoData.length > 0) {
-      // Get camera position in world coordinates
-      const cameraPos = state.camera.position.clone();
-      
+    const twoHands = twoHandsRef.current;
+    const photos = photosRef.current;
+    const pData = photoDataRef.current;
+    const cb = callbackRef.current;
+
+    if (twoHands && groupRef.current && pData.length > 0) {
+      const cameraPos = state.camera.position;
+
       let minDistance = Infinity;
       let closestIndex = 0;
-      
-      // Check each photo's actual world position
-      groupRef.current.children.forEach((child, i) => {
-        if (i < photoData.length) {
-          // Get world position of the photo
-          const worldPos = new THREE.Vector3();
-          child.getWorldPosition(worldPos);
-          
-          const distance = worldPos.distanceTo(cameraPos);
-          if (distance < minDistance) {
-            minDistance = distance;
-            closestIndex = i;
-          }
+
+      const children = groupRef.current.children;
+      const len = Math.min(children.length, pData.length);
+      for (let i = 0; i < len; i++) {
+        children[i].getWorldPosition(worldPosTmp);
+        const distance = worldPosTmp.distanceTo(cameraPos);
+        if (distance < minDistance) {
+          minDistance = distance;
+          closestIndex = i;
         }
-      });
-      
-      setClosestPhotoIndex(closestIndex);
-      
-      // Notify parent component about the closest photo
-      if (onClosestPhotoChange) {
-        onClosestPhotoChange(uploadedPhotos[closestIndex]);
       }
-    } else if (onClosestPhotoChange) {
-      // Clear the overlay when two hands are not detected
-      onClosestPhotoChange(null);
+
+      const url = photos[closestIndex];
+      if (url && url !== lastNotifiedRef.current) {
+        lastNotifiedRef.current = url;
+        if (cb) cb(url);
+      }
+    } else {
+      if (lastNotifiedRef.current !== null) {
+        lastNotifiedRef.current = null;
+        if (cb) cb(null);
+      }
     }
   });
 
