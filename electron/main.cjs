@@ -13,15 +13,33 @@ const store = new Store({
     autoStart: false,
     theme: 'iceBlue',
     alwaysOnTop: true,
+    clickThrough: true,
     idleThreshold: 30,
   },
 });
 
 let mainWindow = null;
 let tray = null;
+let rebuildTrayMenu = null;
 let isQuitting = false;
 
 const isDev = process.env.NODE_ENV === 'development';
+
+function applyClickThrough(enabled) {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  // forward: true 让窗口仍能收到 mousemove，点击事件则穿透到桌面/其他应用
+  mainWindow.setIgnoreMouseEvents(enabled, { forward: true });
+}
+
+function updateTrayTooltip() {
+  if (!tray) return;
+  tray.setToolTip(
+    `Christmas Tree\n` +
+    `手势: ${store.get('gestureMode')}\n` +
+    `主题: ${store.get('theme')}\n` +
+    `模式: ${store.get('clickThrough') ? '鼠标穿透' : '交互'}`
+  );
+}
 
 function createMainWindow() {
   const { width, height } = screen.getPrimaryDisplay().workAreaSize;
@@ -56,6 +74,7 @@ function createMainWindow() {
   mainWindow.setAlwaysOnTop(store.get('alwaysOnTop'), 'screen-saver');
 
   mainWindow.once('ready-to-show', () => {
+    applyClickThrough(store.get('clickThrough'));
     mainWindow.show();
   });
 
@@ -87,7 +106,7 @@ function createTray() {
   }
 
   tray = new Tray(icon);
-  tray.setToolTip('Christmas Tree Wallpaper');
+  updateTrayTooltip();
 
   const updateMenu = () => {
     const gestureMode = store.get('gestureMode');
@@ -135,6 +154,25 @@ function createTray() {
       },
       { type: 'separator' },
       {
+        label: '🖱 鼠标穿透（壁纸模式）',
+        type: 'checkbox',
+        checked: store.get('clickThrough'),
+        click: (item) => {
+          store.set('clickThrough', item.checked);
+          applyClickThrough(item.checked);
+          broadcastSetting('clickThrough', item.checked);
+          updateTrayTooltip();
+          if (mainWindow) {
+            if (item.checked) {
+              mainWindow.blur();
+            } else {
+              mainWindow.show();
+              mainWindow.focus();
+            }
+          }
+        },
+      },
+      {
         label: '置顶窗口',
         type: 'checkbox',
         checked: store.get('alwaysOnTop'),
@@ -166,6 +204,7 @@ function createTray() {
   };
 
   updateMenu();
+  rebuildTrayMenu = updateMenu;
 
   tray.on('click', () => {
     if (mainWindow) {
@@ -211,6 +250,9 @@ function setupIPC() {
 
   ipcMain.handle('settings:set', (_e, key, value) => {
     store.set(key, value);
+    if (key === 'clickThrough') applyClickThrough(Boolean(value));
+    updateTrayTooltip();
+    rebuildTrayMenu?.();
     broadcastSetting(key, value);
     return true;
   });
@@ -220,13 +262,7 @@ function setupIPC() {
   });
 
   ipcMain.handle('tray:update', () => {
-    if (tray) {
-      tray.setToolTip(
-        `Christmas Tree\n` +
-        `手势: ${store.get('gestureMode')}\n` +
-        `主题: ${store.get('theme')}`
-      );
-    }
+    updateTrayTooltip();
   });
 }
 
