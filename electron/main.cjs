@@ -339,6 +339,7 @@ function createTray() {
           { label: '圣诞树', type: 'radio', checked: scene === 'christmas', click: () => updateSetting('scene', 'christmas') },
           { label: '心形星环', type: 'radio', checked: scene === 'heart', click: () => updateSetting('scene', 'heart') },
           { label: '名字纪念日', type: 'radio', checked: scene === 'initials', click: () => updateSetting('scene', 'initials') },
+          { label: '全家福之家', type: 'radio', checked: scene === 'family-home', click: () => updateSetting('scene', 'family-home') },
         ],
       },
       {

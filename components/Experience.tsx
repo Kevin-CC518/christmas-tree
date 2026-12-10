@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { Foliage } from './Foliage';
 import { Ornaments } from './Ornaments';
 import { Polaroids } from './Polaroids';
+import { FamilyHome } from './FamilyHome';
 import { TreeStar } from './TreeStar';
 import { TreeMode, type CameraControlsApi } from '../types';
 import { CAMERA, FOLIAGE as FOILAGE_CONFIG, type ThemePalette } from '../constants';
@@ -262,6 +263,7 @@ export const Experience: React.FC<ExperienceProps> = ({
 
       <group position={[0, -5, 0]}>
         <Foliage mode={mode} count={particleCount ?? FOILAGE_CONFIG.PARTICLE_COUNT} theme={theme} sceneId={sceneId} sceneText={sceneText} />
+        {sceneId === 'family-home' && <FamilyHome mode={mode} photos={uploadedPhotos} />}
         {sceneId === 'christmas' && (
           <>
             <Ornaments mode={mode} theme={theme} />

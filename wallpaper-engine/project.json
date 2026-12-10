@@ -16,7 +16,8 @@
           { "label": "自动（按节日）", "value": "auto" },
           { "label": "圣诞树", "value": "christmas" },
           { "label": "心形星环", "value": "heart" },
-          { "label": "名字纪念日", "value": "initials" }
+          { "label": "名字纪念日", "value": "initials" },
+          { "label": "全家福之家", "value": "family-home" }
         ]
       },
       "sceneText": {
