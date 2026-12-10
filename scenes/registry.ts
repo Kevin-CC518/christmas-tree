@@ -2,6 +2,7 @@ import { christmasScene } from './christmas';
 import { familyHomeScene } from './familyHome';
 import { heartScene } from './heart';
 import { initialsScene } from './initials';
+import { audioScene } from './audio';
 import { birthdayScene } from './birthday';
 import { moonScene } from './moon';
 import { skylineScene } from './skyline';
@@ -17,6 +18,7 @@ const REGISTRY: Partial<Record<SceneId, SceneDefinition>> = {
   spring: springScene,
   moon: moonScene,
   birthday: birthdayScene,
+  audio: audioScene,
 };
 
 export const SCENE_LIST: SceneDefinition[] = Object.values(REGISTRY);

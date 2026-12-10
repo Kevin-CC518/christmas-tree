@@ -12,6 +12,7 @@ interface DesktopSettings {
   sceneText?: string;
   city?: string;
   alwaysOnTop?: boolean;
+  audioEnabled?: boolean;
   idleThreshold?: number;
 }
 

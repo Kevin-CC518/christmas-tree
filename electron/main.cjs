@@ -27,6 +27,7 @@ const DEFAULT_SETTINGS = {
   sceneText: 'LOVE',
   city: 'shanghai',
   alwaysOnTop: true,
+  audioEnabled: false,
   clickThrough: true,
   idleThreshold: 30,
 };
@@ -428,6 +429,7 @@ function createTray() {
           { label: '福字烟花', type: 'radio', checked: scene === 'spring', click: () => updateSetting('scene', 'spring') },
           { label: '月兔桂影', type: 'radio', checked: scene === 'moon', click: () => updateSetting('scene', 'moon') },
           { label: '生日蛋糕', type: 'radio', checked: scene === 'birthday', click: () => updateSetting('scene', 'birthday') },
+          { label: '音乐律动（实验）', type: 'radio', checked: scene === 'audio', click: () => updateSetting('scene', 'audio') },
         ],
       },
       {
@@ -476,6 +478,14 @@ function createTray() {
         checked: store.get('alwaysOnTop'),
         click: (item) => {
           updateSetting('alwaysOnTop', item.checked);
+        },
+      },
+      {
+        label: '🎤 麦克风律动（实验）',
+        type: 'checkbox',
+        checked: store.get('audioEnabled'),
+        click: (item) => {
+          updateSetting('audioEnabled', item.checked);
         },
       },
       {

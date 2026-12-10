@@ -1,8 +1,17 @@
 # 🖼️ Live Memory Wallpaper
 
-A controllable live desktop wallpaper: starting with an immersive 3D Christmas tree scene, with photo-based animations of loved ones (family, children) planned next.
+A controllable live desktop wallpaper built with React 19, Three.js, Electron, and Wallpaper Engine. It now includes nine switchable 3D scenes, local photo memories, festival automation, and an opt-in microphone spectrum experiment.
 
-## 📝 Prompt
+## Current Status (2026-12-10)
+
+- **Code complete:** multi-scene Phase 0–5, including Christmas, heart, initials, family home, skyline, Spring Festival, Mid-Autumn Festival, birthday, and audio spectrum scenes.
+- **Skyline:** 39 Chinese cities with procedural low-poly landmarks; no external model downloads.
+- **Audio privacy:** microphone analysis is disabled by default, performs local FFT only, and never records or plays the input back.
+- **Validated:** TypeScript, production build, Electron packaging, packaged smoke tests, festival scene activation, and audio denial fallback.
+- **Still pending:** manual visual/performance acceptance, real microphone and Wallpaper Engine device tests, long-running memory checks, new screenshots/Workshop assets, and the Phase 5 release.
+- **Not yet implemented:** `silhouette`, `growth-tree`, `city-facade`, and `galaxy`; the full photo mosaic/atlas and scene-transition cache remain future enhancements.
+
+## 📝 Original Prompt
 
 Gemini 3 in Google AI Studio and Claude 4.5 Sonnet in Cursor:
 
@@ -44,10 +53,28 @@ TargetPosition：构成树木圆锥形状的目标坐标。 在 useFrame 中根�
 5. **Open your browser:**
    - Navigate to `http://localhost:3010`
    - Allow camera access for gesture control
+   - Microphone access is optional and is requested only when Audio Spectrum is enabled
    - Click "上传照片" to upload your photos
 
 
 ## 🎯 Usage
+
+### Scene Selection
+
+Open **Settings → Scene** to switch between the nine registered scenes. Spring Festival and Mid-Autumn Festival are selected automatically by lunar date in `auto` mode; Christmas remains the fallback.
+
+For **Audio Spectrum**, select the scene and then explicitly enable **Microphone Spectrum**. If permission is denied or the microphone is disabled, an idle waveform is shown without accessing device data.
+
+### Desktop & Wallpaper Engine
+
+```bash
+npm run dev:electron     # Electron development mode
+npm run build:electron   # NSIS installer + portable build
+npm run build:wallpaper  # Wallpaper Engine package
+npm run smoke            # Packaged-app smoke test
+```
+
+The scene, scene text, city, theme, gestures, camera, and microphone options are also exposed through Wallpaper Engine properties where supported.
 
 ### Photo Upload & Sharing
 
@@ -100,12 +127,15 @@ When no hand is detected, you can:
 - AWS SDK S3 Client for R2 integration
 
 ### Features
-- Hand gesture control via webcam
-- Dynamic state transitions (CHAOS ↔ FORMED)
-- Photo upload and cloud sharing
-- Temporary share links (30-day expiration)
-- Instanced rendering for performance
-- Bloom and post-processing effects
+- Nine registered 3D scenes with CHAOS ↔ FORMED transitions
+- Hand, mouse, keyboard, and trackpad controls
+- Local photo frames, polaroids, drag-and-drop folders, and cloud sharing
+- Automatic Spring Festival, Mid-Autumn Festival, and Christmas scene selection
+- 39-city procedural skyline with landmark and city selectors
+- Opt-in local microphone spectrum visualization with privacy-safe fallback
+- Electron tray/settings persistence and Wallpaper Engine properties
+- Multi-display windows, frame-rate limits, idle/lock/visibility pause, and DPR scaling
+- Instanced rendering, bloom/post-processing, CI packaging, and packaged smoke tests
 
 ## 🎅 Happy Holidays!
 

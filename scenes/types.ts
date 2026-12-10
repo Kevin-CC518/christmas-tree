@@ -6,7 +6,8 @@ export type SceneId =
   | 'skyline'
   | 'spring'
   | 'moon'
-  | 'birthday';
+  | 'birthday'
+  | 'audio';
 
 export type SceneSetting = 'auto' | SceneId;
 

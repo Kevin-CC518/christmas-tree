@@ -21,7 +21,8 @@
           { "label": "城市天际线", "value": "skyline" },
           { "label": "福字烟花", "value": "spring" },
           { "label": "月兔桂影", "value": "moon" },
-          { "label": "生日蛋糕", "value": "birthday" }
+          { "label": "生日蛋糕", "value": "birthday" },
+          { "label": "音乐律动（实验）", "value": "audio" }
         ]
       },
       "sceneText": {
@@ -123,6 +124,11 @@
       "enableCamera": {
         "type": "bool",
         "text": "启用手势摄像头",
+        "value": false
+      },
+      "enableAudio": {
+        "type": "bool",
+        "text": "启用麦克风律动（仅本地分析）",
         "value": false
       }
     }

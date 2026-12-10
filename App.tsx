@@ -133,6 +133,7 @@ export default function App() {
     frameRate?: string;
     gestureMode?: string;
     enableCamera?: boolean;
+    enableAudio?: boolean;
   }>({});
   const [appVersion, setAppVersion] = useState('');
   const [updateStatus, setUpdateStatus] = useState('');
@@ -279,6 +280,7 @@ export default function App() {
         if (properties.frameRate) next.frameRate = String(properties.frameRate.value ?? 'unlimited');
         if (properties.gestureMode) next.gestureMode = String(properties.gestureMode.value ?? 'all');
         if (properties.enableCamera) next.enableCamera = Boolean(properties.enableCamera.value);
+        if (properties.enableAudio) next.enableAudio = Boolean(properties.enableAudio.value);
         if (Object.keys(next).length > 0) {
           setWeProps((prev) => ({ ...prev, ...next }));
         }
@@ -458,6 +460,7 @@ export default function App() {
   const sceneId = resolveScene(sceneSetting, sceneClock);
   const sceneText = weProps.sceneText ?? settings?.sceneText ?? 'LOVE';
   const cityId = weProps.city ?? settings?.city ?? DEFAULT_CITY_ID;
+  const audioEnabled = weProps.enableAudio ?? settings?.audioEnabled ?? false;
   const themePalette = getTheme(weProps.theme ?? settings?.theme);
   const accent = themePalette.accent;
   const uiThemeVars = {
@@ -519,6 +522,7 @@ export default function App() {
               sceneId={sceneId}
               sceneText={sceneText}
               cityId={cityId}
+              audioEnabled={audioEnabled}
               mouseGesturesEnabled={gestureMode === 'all' || gestureMode === 'mouse'}
               frameRateLimited={fpsLimit !== null}
               controlsApiRef={cameraApiRef}
@@ -677,6 +681,19 @@ export default function App() {
                 />
               </label>
 
+              <label className="flex items-center justify-between cursor-pointer gap-4">
+                <span className="flex flex-col">
+                  <span>麦克风律动（实验）</span>
+                  <span className="text-xs text-[var(--accent-50)]">仅本地频谱分析，不录音、不回放</span>
+                </span>
+                <input
+                  type="checkbox"
+                  checked={settings?.audioEnabled ?? false}
+                  onChange={(e) => setSetting('audioEnabled', e.target.checked)}
+                  className="w-4 h-4 accent-[var(--accent)]"
+                />
+              </label>
+
               {isElectron && (
                 <label className="flex items-center justify-between cursor-pointer">
                   <span>窗口置顶</span>
@@ -695,6 +712,7 @@ export default function App() {
                   setSetting('particleDensity', 12000);
                   setSetting('postprocessing', true);
                   setSetting('alwaysOnTop', true);
+                  setSetting('audioEnabled', false);
                   setSetting('gestureMode', 'all');
                   setSetting('theme', 'iceBlue');
                   setSetting('scene', 'auto');

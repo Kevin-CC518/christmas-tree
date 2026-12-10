@@ -8,6 +8,7 @@ import { Foliage } from './Foliage';
 import { Ornaments } from './Ornaments';
 import { Polaroids } from './Polaroids';
 import { FamilyHome } from './FamilyHome';
+import { AudioSpectrum } from './AudioSpectrum';
 import { BirthdayCake } from './BirthdayCake';
 import { MoonFestival } from './MoonFestival';
 import { SkylineCity } from './SkylineCity';
@@ -36,6 +37,7 @@ interface ExperienceProps {
   sceneId: SceneId;
   sceneText?: string;
   cityId?: string;
+  audioEnabled?: boolean;
   mouseGesturesEnabled?: boolean;
   frameRateLimited?: boolean;
   controlsApiRef?: React.RefObject<CameraControlsApi | null>;
@@ -125,6 +127,7 @@ export const Experience: React.FC<ExperienceProps> = ({
   sceneId,
   sceneText,
   cityId = 'shanghai',
+  audioEnabled = false,
   mouseGesturesEnabled = true,
   frameRateLimited = false,
   controlsApiRef,
@@ -274,6 +277,7 @@ export const Experience: React.FC<ExperienceProps> = ({
         {sceneId === 'spring' && <SpringFestival mode={mode} />}
         {sceneId === 'moon' && <MoonFestival mode={mode} />}
         {sceneId === 'birthday' && <BirthdayCake mode={mode} />}
+        {sceneId === 'audio' && <AudioSpectrum mode={mode} enabled={audioEnabled} />}
         {sceneId === 'christmas' && (
           <>
             <Ornaments mode={mode} theme={theme} />
