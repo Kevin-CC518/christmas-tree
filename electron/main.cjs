@@ -553,6 +553,10 @@ function setupIPC() {
   ipcMain.handle('settings:get', () => store.store);
 
   ipcMain.handle('app:version', () => app.getVersion());
+  ipcMain.handle('app:quit', () => {
+    isQuitting = true;
+    app.quit();
+  });
   ipcMain.handle('app:checkUpdate', () => checkForUpdates());
   ipcMain.handle('app:openExternal', (_event, url) => {
     if (typeof url === 'string' && /^https:\/\//i.test(url)) {

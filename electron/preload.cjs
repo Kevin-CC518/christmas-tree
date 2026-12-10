@@ -9,6 +9,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   checkForUpdates: () => ipcRenderer.invoke('app:checkUpdate'),
   openExternal: (url) => ipcRenderer.invoke('app:openExternal', url),
   syncPhotos: (photos) => ipcRenderer.invoke('photos:sync', photos),
+  quitApp: () => ipcRenderer.invoke('app:quit'),
 
   onOpenSettings: (callback) => {
     const handler = () => callback();

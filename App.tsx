@@ -407,6 +407,17 @@ export default function App() {
     onResetCamera: () => cameraApiRef.current?.reset(),
   }, gestureMode === 'all' || gestureMode === 'keyboard');
 
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.code === 'KeyQ') {
+        e.preventDefault();
+        (window as any).electronAPI?.quitApp?.();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
   useTrackpadGestures({
     onPinch: (deltaFov) => cameraApiRef.current?.zoom(deltaFov),
     onThreeFingerTap: toggleMode,
@@ -647,13 +658,21 @@ export default function App() {
             </div>
             {isElectron && (
               <div className="mt-4 flex items-center justify-between text-xs">
+                <div className="flex items-center gap-3">
+                  <button
+                    onClick={handleCheckUpdate}
+                    className="px-4 py-2 border border-[var(--accent-50)] text-[var(--accent-80)] hover:bg-[var(--accent-10)] transition-colors"
+                  >
+                    检查更新
+                  </button>
+                  {updateStatus && <span className="text-[var(--accent-60)]">{updateStatus}</span>}
+                </div>
                 <button
-                  onClick={handleCheckUpdate}
-                  className="px-4 py-2 border border-[var(--accent-50)] text-[var(--accent-80)] hover:bg-[var(--accent-10)] transition-colors"
+                  onClick={() => (window as any).electronAPI?.quitApp?.()}
+                  className="px-4 py-2 border border-red-500/60 text-red-400 hover:bg-red-500/20 transition-colors"
                 >
-                  检查更新
+                  退出应用
                 </button>
-                {updateStatus && <span className="text-[var(--accent-60)]">{updateStatus}</span>}
               </div>
             )}
           </div>
@@ -671,6 +690,7 @@ export default function App() {
               <li><kbd className="bg-black/60 px-2 py-1 border border-[var(--accent-50)]">E</kbd> — 重置相机</li>
               <li><kbd className="bg-black/60 px-2 py-1 border border-[var(--accent-50)]">F</kbd> — 切换手势控制</li>
               <li><kbd className="bg-black/60 px-2 py-1 border border-[var(--accent-50)]">?</kbd> — 显示/隐藏帮助</li>
+              <li><kbd className="bg-black/60 px-2 py-1 border border-[var(--accent-50)]">Ctrl</kbd> + <kbd className="bg-black/60 px-2 py-1 border border-[var(--accent-50)]">Q</kbd> — 退出应用</li>
             </ul>
             <h3 className="text-lg mt-6 mb-2 text-[var(--accent)] font-bold">触控板</h3>
             <ul className="space-y-2 text-sm">
