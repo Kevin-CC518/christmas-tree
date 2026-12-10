@@ -1,6 +1,6 @@
-# 🎄 Grand Luxury Interactive Christmas Tree
+# 🖼️ Live Memory Wallpaper
 
-An immersive, high-fidelity 3D Christmas tree experience featuring hand gesture control, dynamic chaos-to-order assembly, and luxurious emerald and gold aesthetics.
+A controllable live desktop wallpaper: starting with an immersive 3D Christmas tree scene, with photo-based animations of loved ones (family, children) planned next.
 
 ## 📝 Prompt
 
@@ -20,7 +20,7 @@ TargetPosition：构成树木圆锥形状的目标坐标。 在 useFrame 中根�
 1. **Clone the repository:**
    ```bash
    git clone <repository-url>
-   cd grand-luxury-interactive-christmas-tree
+   cd live-memory-wallpaper
    ```
 
 2. **Install dependencies:**

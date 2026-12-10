@@ -644,11 +644,11 @@ export default function App() {
             </div>
             <div className="mt-6 pt-4 border-t border-[var(--accent-30)] text-xs space-y-1">
               <p className="text-[var(--accent-70)]">关于</p>
-              <p className="text-[var(--accent-50)]">Christmas Tree{appVersion ? ` v${appVersion}` : ''} · 交互式桌面圣诞树</p>
+              <p className="text-[var(--accent-50)]">Live Memory Wallpaper{appVersion ? ` v${appVersion}` : ''} · 受控动态壁纸</p>
               <p className="text-[var(--accent-40)]">Copyright © 2026</p>
               {isElectron && (
                 <button
-                  onClick={() => (window as any).electronAPI?.openExternal?.('https://github.com/Kevin-CC518/christmas-tree')}
+                  onClick={() => (window as any).electronAPI?.openExternal?.('https://github.com/Kevin-CC518/live-memory-wallpaper')}
                   className="text-[var(--accent)] underline underline-offset-2 hover:text-[var(--fg)]"
                 >
                   项目主页

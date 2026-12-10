@@ -10,7 +10,7 @@ const rootDir = path.resolve(__dirname, '..');
 const distDir = path.join(rootDir, 'dist');
 const weDir = path.join(rootDir, 'wallpaper-engine');
 const outputDir = path.join(rootDir, 'release');
-const zipPath = path.join(outputDir, 'christmas-tree-wallpaper.zip');
+const zipPath = path.join(outputDir, 'live-memory-wallpaper.zip');
 
 console.log('📦 Packing Wallpaper Engine plugin...');
 

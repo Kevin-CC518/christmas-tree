@@ -7,10 +7,10 @@ const path = require('path');
 const rootDir = path.resolve(__dirname, '..');
 const defaultExe =
   process.platform === 'win32'
-    ? path.join(rootDir, 'release', 'win-unpacked', 'Christmas Tree.exe')
+    ? path.join(rootDir, 'release', 'win-unpacked', 'Live Memory Wallpaper.exe')
     : process.platform === 'darwin'
-      ? path.join(rootDir, 'release', 'mac', 'Christmas Tree.app', 'Contents', 'MacOS', 'Christmas Tree')
-      : path.join(rootDir, 'release', 'linux-unpacked', 'christmas-tree');
+      ? path.join(rootDir, 'release', 'mac', 'Live Memory Wallpaper.app', 'Contents', 'MacOS', 'Live Memory Wallpaper')
+      : path.join(rootDir, 'release', 'linux-unpacked', 'live-memory-wallpaper');
 
 const exePath = process.argv[2] || defaultExe;
 const port = 9333;
@@ -26,7 +26,7 @@ if (typeof WebSocket === 'undefined') {
   process.exit(1);
 }
 
-const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'christmas-tree-smoke-'));
+const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'live-memory-wallpaper-smoke-'));
 let child = null;
 let finished = false;
 

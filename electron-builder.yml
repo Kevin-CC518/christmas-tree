@@ -1,5 +1,5 @@
-appId: com.christmastree.wallpaper
-productName: Christmas Tree
+appId: com.livememory.wallpaper
+productName: Live Memory Wallpaper
 copyright: Copyright © 2026
 asar: true
 electronLanguages:
@@ -11,7 +11,7 @@ directories:
 publish:
   provider: github
   owner: Kevin-CC518
-  repo: christmas-tree
+  repo: live-memory-wallpaper
 files:
   - dist/**/*
   - electron/**/*
@@ -25,25 +25,25 @@ win:
       arch: [x64]
   icon: assets/icon.ico
 nsis:
-  artifactName: ChristmasTree-Setup-${version}.${ext}
+  artifactName: LiveMemoryWallpaper-Setup-${version}.${ext}
   oneClick: false
   perMachine: true
   allowToChangeInstallationDirectory: true
   createDesktopShortcut: true
   createStartMenuShortcut: true
-  shortcutName: Christmas Tree Wallpaper
+  shortcutName: Live Memory Wallpaper
   runAfterFinish: false
 portable:
-  artifactName: ChristmasTree-Portable-${version}.exe
+  artifactName: LiveMemoryWallpaper-Portable-${version}.exe
 mac:
-  artifactName: ChristmasTree-${version}-${arch}.${ext}
+  artifactName: LiveMemoryWallpaper-${version}-${arch}.${ext}
   target:
     - target: dmg
       arch: [x64, arm64]
   category: public.app-category.entertainment
   icon: assets/icon.icns
 linux:
-  artifactName: ChristmasTree-${version}.${ext}
+  artifactName: LiveMemoryWallpaper-${version}.${ext}
   target:
     - AppImage
   category: Graphics

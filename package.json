@@ -1,8 +1,8 @@
 {
-  "name": "grand-luxury-interactive-christmas-tree",
+  "name": "live-memory-wallpaper",
   "private": true,
-  "version": "1.0.4",
-  "description": "Interactive 3D Christmas tree desktop wallpaper with photos and gesture control",
+  "version": "2.0.0",
+  "description": "Controllable live desktop wallpaper with 3D scenes, gesture control, and photo-based animations",
   "author": "Kevin-CC518",
   "main": "electron/main.cjs",
   "type": "module",

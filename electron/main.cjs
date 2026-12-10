@@ -136,7 +136,7 @@ function showAllWindows(focus = true) {
 function updateTrayTooltip() {
   if (!tray) return;
   tray.setToolTip(
-    `Christmas Tree\n` +
+    `Live Memory Wallpaper\n` +
     `手势: ${store.get('gestureMode')}\n` +
     `主题: ${store.get('theme')}\n` +
     `模式: ${store.get('clickThrough') ? '鼠标穿透' : '交互'}`
@@ -307,7 +307,7 @@ function createTray() {
 
     const menu = Menu.buildFromTemplate([
       {
-        label: '🎄 Christmas Tree',
+        label: 'Live Memory Wallpaper',
         enabled: false,
       },
       { type: 'separator' },
