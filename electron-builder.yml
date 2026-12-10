@@ -25,6 +25,7 @@ win:
       arch: [x64]
   icon: assets/icon.ico
 nsis:
+  artifactName: ChristmasTree-Setup-${version}.${ext}
   oneClick: false
   perMachine: true
   allowToChangeInstallationDirectory: true
@@ -35,12 +36,14 @@ nsis:
 portable:
   artifactName: ChristmasTree-Portable-${version}.exe
 mac:
+  artifactName: ChristmasTree-${version}-${arch}.${ext}
   target:
     - target: dmg
       arch: [x64, arm64]
   category: public.app-category.entertainment
   icon: assets/icon.icns
 linux:
+  artifactName: ChristmasTree-${version}.${ext}
   target:
     - AppImage
   category: Graphics
