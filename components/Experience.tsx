@@ -10,6 +10,7 @@ import { Polaroids } from './Polaroids';
 import { TreeStar } from './TreeStar';
 import { TreeMode, type CameraControlsApi } from '../types';
 import { CAMERA, FOLIAGE as FOILAGE_CONFIG, type ThemePalette } from '../constants';
+import type { SceneId } from '../scenes/types';
 
 interface HandPositionData {
   x: number;
@@ -27,6 +28,8 @@ interface ExperienceProps {
   particleCount?: number;
   postprocessing?: boolean;
   theme: ThemePalette;
+  sceneId: SceneId;
+  sceneText?: string;
   mouseGesturesEnabled?: boolean;
   frameRateLimited?: boolean;
   controlsApiRef?: React.RefObject<CameraControlsApi | null>;
@@ -113,6 +116,8 @@ export const Experience: React.FC<ExperienceProps> = ({
   particleCount,
   postprocessing = true,
   theme,
+  sceneId,
+  sceneText,
   mouseGesturesEnabled = true,
   frameRateLimited = false,
   controlsApiRef,
@@ -256,15 +261,19 @@ export const Experience: React.FC<ExperienceProps> = ({
       <pointLight position={[-10, 5, -10]} intensity={1} color={theme.accent} />
 
       <group position={[0, -5, 0]}>
-        <Foliage mode={mode} count={particleCount ?? FOILAGE_CONFIG.PARTICLE_COUNT} theme={theme} />
-        <Ornaments mode={mode} theme={theme} />
-        <Polaroids
-          mode={mode}
-          uploadedPhotos={uploadedPhotos}
-          twoHandsDetected={twoHandsDetected}
-          onClosestPhotoChange={onClosestPhotoChange}
-        />
-        <TreeStar mode={mode} theme={theme} />
+        <Foliage mode={mode} count={particleCount ?? FOILAGE_CONFIG.PARTICLE_COUNT} theme={theme} sceneId={sceneId} sceneText={sceneText} />
+        {sceneId === 'christmas' && (
+          <>
+            <Ornaments mode={mode} theme={theme} />
+            <Polaroids
+              mode={mode}
+              uploadedPhotos={uploadedPhotos}
+              twoHandsDetected={twoHandsDetected}
+              onClosestPhotoChange={onClosestPhotoChange}
+            />
+            <TreeStar mode={mode} theme={theme} />
+          </>
+        )}
 
         <ContactShadows
           opacity={0.7}

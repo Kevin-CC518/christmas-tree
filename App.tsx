@@ -6,6 +6,8 @@ import { UIOverlay } from './components/UIOverlay';
 import { useGestureController } from './components/GestureController';
 import { TreeMode, type CameraControlsApi } from './types';
 import { CAMERA, LAYERS, getTheme, withAlpha } from './constants';
+import { resolveScene } from './scenes/festival';
+import { SCENE_LIST } from './scenes/registry';
 import { useWallpaperMode } from './src/hooks/useWallpaperMode';
 import { useDesktopBridge } from './src/hooks/useDesktopBridge';
 import { useKeyboardGestures } from './src/hooks/useKeyboardGestures';
@@ -123,6 +125,8 @@ export default function App() {
   const [isDragging, setIsDragging] = useState(false);
   const [weProps, setWeProps] = useState<{
     theme?: string;
+    scene?: string;
+    sceneText?: string;
     particleDensity?: number;
     frameRate?: string;
     gestureMode?: string;
@@ -130,6 +134,12 @@ export default function App() {
   }>({});
   const [appVersion, setAppVersion] = useState('');
   const [updateStatus, setUpdateStatus] = useState('');
+  const [sceneClock, setSceneClock] = useState(() => new Date());
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setSceneClock(new Date()), 10 * 60 * 1000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const cameraApiRef = useRef<CameraControlsApi | null>(null);
@@ -260,6 +270,8 @@ export default function App() {
       applyUserProperties(properties: Record<string, { value?: unknown }> = {}) {
         const next: typeof weProps = {};
         if (properties.theme) next.theme = String(properties.theme.value ?? 'iceBlue');
+        if (properties.scene) next.scene = String(properties.scene.value ?? 'auto');
+        if (properties.sceneText) next.sceneText = String(properties.sceneText.value ?? 'LOVE');
         if (properties.particleDensity) next.particleDensity = Number(properties.particleDensity.value);
         if (properties.frameRate) next.frameRate = String(properties.frameRate.value ?? 'unlimited');
         if (properties.gestureMode) next.gestureMode = String(properties.gestureMode.value ?? 'all');
@@ -436,6 +448,12 @@ export default function App() {
       : 'always';
 
   const particleCount = weProps.particleDensity ?? settings?.particleDensity ?? 12000;
+  const urlScene = typeof window !== 'undefined'
+    ? new URLSearchParams(window.location.search).get('scene')
+    : null;
+  const sceneSetting = urlScene ?? weProps.scene ?? settings?.scene ?? 'auto';
+  const sceneId = resolveScene(sceneSetting, sceneClock);
+  const sceneText = weProps.sceneText ?? settings?.sceneText ?? 'LOVE';
   const themePalette = getTheme(weProps.theme ?? settings?.theme);
   const accent = themePalette.accent;
   const uiThemeVars = {
@@ -459,6 +477,7 @@ export default function App() {
       className="w-full h-screen relative ui-themed bg-gradient-to-b from-black via-[#020810] to-[#0D2833]"
       data-frame-rate={frameRate}
       data-theme={weProps.theme ?? settings?.theme ?? 'iceBlue'}
+      data-scene={sceneId}
       style={{
         ...uiThemeVars,
         background: isWallpaperEngine
@@ -493,6 +512,8 @@ export default function App() {
               particleCount={particleCount}
               postprocessing={settings?.postprocessing ?? true}
               theme={themePalette}
+              sceneId={sceneId}
+              sceneText={sceneText}
               mouseGesturesEnabled={gestureMode === 'all' || gestureMode === 'mouse'}
               frameRateLimited={fpsLimit !== null}
               controlsApiRef={cameraApiRef}
@@ -557,6 +578,31 @@ export default function App() {
                 />
                 <p className="mt-2 text-xs text-[var(--accent-60)]">低配设备建议 3000–8000</p>
               </div>
+
+              <label className="flex items-center justify-between gap-4">
+                <span>场景</span>
+                <select
+                  value={settings?.scene ?? 'auto'}
+                  onChange={(e) => setSetting('scene', e.target.value)}
+                  className="bg-black/60 border border-[var(--accent-50)] text-[var(--accent)] px-2 py-1 text-sm"
+                >
+                  <option value="auto">自动（按节日）</option>
+                  {SCENE_LIST.map((scene) => (
+                    <option key={scene.id} value={scene.id}>{scene.name}</option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="flex items-center justify-between gap-4">
+                <span>场景文字</span>
+                <input
+                  type="text"
+                  maxLength={16}
+                  value={settings?.sceneText ?? 'LOVE'}
+                  onChange={(e) => setSetting('sceneText', e.target.value)}
+                  className="w-40 bg-black/60 border border-[var(--accent-50)] text-[var(--accent)] px-2 py-1 text-sm text-right"
+                />
+              </label>
 
               <label className="flex items-center justify-between gap-4">
                 <span>手势模式</span>
@@ -629,6 +675,8 @@ export default function App() {
                   setSetting('alwaysOnTop', true);
                   setSetting('gestureMode', 'all');
                   setSetting('theme', 'iceBlue');
+                  setSetting('scene', 'auto');
+                  setSetting('sceneText', 'LOVE');
                   setSetting('frameRate', 'unlimited');
                 }}
                 className="px-4 py-2 border border-[var(--accent-50)] text-[var(--accent-80)] text-xs hover:bg-[var(--accent-10)] transition-colors"

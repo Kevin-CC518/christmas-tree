@@ -3,11 +3,15 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { TreeMode } from '../types';
 import { FOLIAGE, type ThemePalette } from '../constants';
+import { getScene } from '../scenes/registry';
+import type { SceneId } from '../scenes/types';
 
 interface FoliageProps {
   mode: TreeMode;
   count?: number;
   theme: ThemePalette;
+  sceneId: SceneId;
+  sceneText?: string;
 }
 
 const vertexShader = `
@@ -89,41 +93,14 @@ const fragmentShader = `
   }
 `;
 
-export const Foliage: React.FC<FoliageProps> = ({ mode, count = FOLIAGE.PARTICLE_COUNT, theme }) => {
+export const Foliage: React.FC<FoliageProps> = ({ mode, count = FOLIAGE.PARTICLE_COUNT, theme, sceneId, sceneText }) => {
   const meshRef = useRef<THREE.Points>(null);
   const progressRef = useRef(0);
 
-  const { chaosPositions, targetPositions, randoms } = useMemo(() => {
-    const chaos = new Float32Array(count * 3);
-    const target = new Float32Array(count * 3);
-    const rnd = new Float32Array(count);
-
-    const goldenRatio = (1 + Math.sqrt(5)) / 2;
-    const { HEIGHT, MAX_RADIUS } = FOLIAGE;
-
-    for (let i = 0; i < count; i++) {
-      const r = 25 * Math.cbrt(Math.random());
-      const theta = Math.random() * 2 * Math.PI;
-      const phi = Math.acos(2 * Math.random() - 1);
-      
-      chaos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
-      chaos[i * 3 + 1] = r * Math.sin(phi) * Math.sin(theta) + 5;
-      chaos[i * 3 + 2] = r * Math.cos(phi);
-
-      const yNorm = i / count; 
-      const y = yNorm * HEIGHT;
-      const currentRadius = MAX_RADIUS * (1 - yNorm);
-      const angle = 2 * Math.PI * goldenRatio * i;
-
-      target[i * 3] = Math.cos(angle) * currentRadius;
-      target[i * 3 + 1] = y;
-      target[i * 3 + 2] = Math.sin(angle) * currentRadius;
-
-      rnd[i] = Math.random();
-    }
-
-    return { chaosPositions: chaos, targetPositions: target, randoms: rnd };
-  }, [count]);
+  const { chaosPositions, targetPositions, randoms } = useMemo(
+    () => getScene(sceneId).buildShape({ count, text: sceneText }),
+    [sceneId, count, sceneText]
+  );
 
   const uniforms = useMemo(() => ({
     uTime: { value: 0 },
@@ -145,7 +122,7 @@ export const Foliage: React.FC<FoliageProps> = ({ mode, count = FOLIAGE.PARTICLE
   });
 
   return (
-    <points ref={meshRef}>
+    <points key={sceneId} ref={meshRef}>
       <bufferGeometry>
         <bufferAttribute
           attach="attributes-position"

@@ -1,0 +1,23 @@
+import { christmasScene } from './christmas';
+import { heartScene } from './heart';
+import { initialsScene } from './initials';
+import type { SceneDefinition, SceneId } from './types';
+
+const REGISTRY: Partial<Record<SceneId, SceneDefinition>> = {
+  christmas: christmasScene,
+  heart: heartScene,
+  initials: initialsScene,
+};
+
+export const SCENE_LIST: SceneDefinition[] = Object.values(REGISTRY);
+
+export function isSceneAvailable(id: string): id is SceneId {
+  return Object.prototype.hasOwnProperty.call(REGISTRY, id);
+}
+
+export function getScene(id: string | null | undefined): SceneDefinition {
+  if (id && Object.prototype.hasOwnProperty.call(REGISTRY, id)) {
+    return REGISTRY[id as SceneId]!;
+  }
+  return christmasScene;
+}

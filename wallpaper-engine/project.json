@@ -8,6 +8,22 @@
     "supportsaudio": false,
     "supportspause": true,
     "properties": {
+      "scene": {
+        "type": "combo",
+        "text": "场景",
+        "value": "auto",
+        "options": [
+          { "label": "自动（按节日）", "value": "auto" },
+          { "label": "圣诞树", "value": "christmas" },
+          { "label": "心形星环", "value": "heart" },
+          { "label": "名字纪念日", "value": "initials" }
+        ]
+      },
+      "sceneText": {
+        "type": "text",
+        "text": "场景文字",
+        "value": "LOVE"
+      },
       "theme": {
         "type": "combo",
         "text": "颜色主题",

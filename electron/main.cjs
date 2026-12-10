@@ -23,6 +23,8 @@ const DEFAULT_SETTINGS = {
   frameRate: 'unlimited',
   autoStart: false,
   theme: 'iceBlue',
+  scene: 'auto',
+  sceneText: 'LOVE',
   alwaysOnTop: true,
   clickThrough: true,
   idleThreshold: 30,
@@ -304,6 +306,7 @@ function createTray() {
   const updateMenu = () => {
     const gestureMode = store.get('gestureMode');
     const theme = store.get('theme');
+    const scene = store.get('scene');
 
     const menu = Menu.buildFromTemplate([
       {
@@ -327,6 +330,15 @@ function createTray() {
           { label: '❄️ 冰蓝银白', type: 'radio', checked: theme === 'iceBlue', click: () => updateSetting('theme', 'iceBlue') },
           { label: '🎨 金红圣诞', type: 'radio', checked: theme === 'goldRed', click: () => updateSetting('theme', 'goldRed') },
           { label: '🌙 深蓝夜空', type: 'radio', checked: theme === 'sapphire', click: () => updateSetting('theme', 'sapphire') },
+        ],
+      },
+      {
+        label: '场景',
+        submenu: [
+          { label: '自动（按节日）', type: 'radio', checked: scene === 'auto', click: () => updateSetting('scene', 'auto') },
+          { label: '圣诞树', type: 'radio', checked: scene === 'christmas', click: () => updateSetting('scene', 'christmas') },
+          { label: '心形星环', type: 'radio', checked: scene === 'heart', click: () => updateSetting('scene', 'heart') },
+          { label: '名字纪念日', type: 'radio', checked: scene === 'initials', click: () => updateSetting('scene', 'initials') },
         ],
       },
       {

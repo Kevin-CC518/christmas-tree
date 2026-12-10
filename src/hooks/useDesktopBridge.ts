@@ -8,6 +8,8 @@ interface DesktopSettings {
   frameRate?: '30' | '60' | 'unlimited';
   autoStart?: boolean;
   theme?: string;
+  scene?: string;
+  sceneText?: string;
   alwaysOnTop?: boolean;
   idleThreshold?: number;
 }
