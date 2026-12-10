@@ -5,7 +5,6 @@ asar: true
 electronLanguages:
   - zh-CN
   - en-US
-electronDist: node_modules/electron/dist
 directories:
   output: release
   buildResources: assets

@@ -40,7 +40,14 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: christmas-tree-${{ matrix.target }}
-          path: release/**
+          path: |
+            release/*.exe
+            release/*.exe.blockmap
+            release/*.dmg
+            release/*.dmg.blockmap
+            release/*.AppImage
+            release/*.blockmap
+            release/latest*.yml
           if-no-files-found: error
 
   release:
