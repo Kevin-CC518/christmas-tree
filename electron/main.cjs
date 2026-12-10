@@ -15,20 +15,41 @@ const path = require('path');
 const fs = require('fs');
 const Store = require('electron-store').default;
 
-const store = new Store({
-  defaults: {
-    gestureMode: 'all',
-    photoFolder: null,
-    particleDensity: 12000,
-    postprocessing: true,
-    frameRate: 'unlimited',
-    autoStart: false,
-    theme: 'iceBlue',
-    alwaysOnTop: true,
-    clickThrough: true,
-    idleThreshold: 30,
-  },
-});
+const DEFAULT_SETTINGS = {
+  gestureMode: 'all',
+  photoFolder: null,
+  particleDensity: 12000,
+  postprocessing: true,
+  frameRate: 'unlimited',
+  autoStart: false,
+  theme: 'iceBlue',
+  alwaysOnTop: true,
+  clickThrough: true,
+  idleThreshold: 30,
+};
+
+function createStore() {
+  try {
+    return new Store({
+      defaults: DEFAULT_SETTINGS,
+      // 兼容带 UTF-8 BOM 的配置文件（PowerShell 5 Set-Content 会写入 BOM）
+      deserialize: (text) => JSON.parse(String(text).replace(/^\uFEFF/, '')),
+    });
+  } catch (err) {
+    console.error('Failed to read settings, backing up corrupted config:', err);
+    try {
+      const configPath = path.join(app.getPath('userData'), 'config.json');
+      if (fs.existsSync(configPath)) {
+        fs.renameSync(configPath, `${configPath}.corrupt-${Date.now()}`);
+      }
+    } catch (renameErr) {
+      console.error('Failed to back up corrupted config:', renameErr);
+    }
+    return new Store({ defaults: DEFAULT_SETTINGS });
+  }
+}
+
+const store = createStore();
 
 let mainWindow = null;
 const windows = new Set();
@@ -393,6 +414,10 @@ function createTray() {
   rebuildTrayMenu = updateMenu;
 
   tray.on('click', () => {
+    // 壁纸模式下点击托盘直接进入交互模式，避免用户以为界面卡死
+    if (store.get('clickThrough')) {
+      updateSetting('clickThrough', false);
+    }
     showAllWindows(true);
   });
 
@@ -464,6 +489,18 @@ function getUpdater() {
   return updater;
 }
 
+function isVersionNewer(latest, current) {
+  const a = String(latest || '').split('.').map((n) => parseInt(n, 10) || 0);
+  const b = String(current || '').split('.').map((n) => parseInt(n, 10) || 0);
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    const left = a[i] || 0;
+    const right = b[i] || 0;
+    if (left > right) return true;
+    if (left < right) return false;
+  }
+  return false;
+}
+
 async function checkForUpdates() {
   const updateConfig = path.join(process.resourcesPath, 'app-update.yml');
   if (!app.isPackaged || !fs.existsSync(updateConfig)) {
@@ -471,8 +508,11 @@ async function checkForUpdates() {
   }
   try {
     const result = await getUpdater().checkForUpdates();
-    if (!result) return { status: 'none' };
-    return { status: 'available', version: result.updateInfo?.version };
+    const latest = result?.updateInfo?.version;
+    if (!latest || !isVersionNewer(latest, app.getVersion())) {
+      return { status: 'none' };
+    }
+    return { status: 'available', version: latest };
   } catch (err) {
     return { status: 'error', message: String(err?.message || err) };
   }

@@ -1,7 +1,7 @@
 {
   "name": "grand-luxury-interactive-christmas-tree",
   "private": true,
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Interactive 3D Christmas tree desktop wallpaper with photos and gesture control",
   "author": "Kevin-CC518",
   "main": "electron/main.cjs",
