@@ -2,6 +2,7 @@ import { christmasScene } from './christmas';
 import { familyHomeScene } from './familyHome';
 import { heartScene } from './heart';
 import { initialsScene } from './initials';
+import { skylineScene } from './skyline';
 import type { SceneDefinition, SceneId } from './types';
 
 const REGISTRY: Partial<Record<SceneId, SceneDefinition>> = {
@@ -9,6 +10,7 @@ const REGISTRY: Partial<Record<SceneId, SceneDefinition>> = {
   heart: heartScene,
   initials: initialsScene,
   'family-home': familyHomeScene,
+  skyline: skylineScene,
 };
 
 export const SCENE_LIST: SceneDefinition[] = Object.values(REGISTRY);

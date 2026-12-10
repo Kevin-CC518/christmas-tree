@@ -8,6 +8,7 @@ import { TreeMode, type CameraControlsApi } from './types';
 import { CAMERA, LAYERS, getTheme, withAlpha } from './constants';
 import { resolveScene } from './scenes/festival';
 import { SCENE_LIST } from './scenes/registry';
+import { CITY_GROUPS, DEFAULT_CITY_ID } from './scenes/cities';
 import { useWallpaperMode } from './src/hooks/useWallpaperMode';
 import { useDesktopBridge } from './src/hooks/useDesktopBridge';
 import { useKeyboardGestures } from './src/hooks/useKeyboardGestures';
@@ -127,6 +128,7 @@ export default function App() {
     theme?: string;
     scene?: string;
     sceneText?: string;
+    city?: string;
     particleDensity?: number;
     frameRate?: string;
     gestureMode?: string;
@@ -272,6 +274,7 @@ export default function App() {
         if (properties.theme) next.theme = String(properties.theme.value ?? 'iceBlue');
         if (properties.scene) next.scene = String(properties.scene.value ?? 'auto');
         if (properties.sceneText) next.sceneText = String(properties.sceneText.value ?? 'LOVE');
+        if (properties.city) next.city = String(properties.city.value ?? DEFAULT_CITY_ID);
         if (properties.particleDensity) next.particleDensity = Number(properties.particleDensity.value);
         if (properties.frameRate) next.frameRate = String(properties.frameRate.value ?? 'unlimited');
         if (properties.gestureMode) next.gestureMode = String(properties.gestureMode.value ?? 'all');
@@ -454,6 +457,7 @@ export default function App() {
   const sceneSetting = urlScene ?? weProps.scene ?? settings?.scene ?? 'auto';
   const sceneId = resolveScene(sceneSetting, sceneClock);
   const sceneText = weProps.sceneText ?? settings?.sceneText ?? 'LOVE';
+  const cityId = weProps.city ?? settings?.city ?? DEFAULT_CITY_ID;
   const themePalette = getTheme(weProps.theme ?? settings?.theme);
   const accent = themePalette.accent;
   const uiThemeVars = {
@@ -514,6 +518,7 @@ export default function App() {
               theme={themePalette}
               sceneId={sceneId}
               sceneText={sceneText}
+              cityId={cityId}
               mouseGesturesEnabled={gestureMode === 'all' || gestureMode === 'mouse'}
               frameRateLimited={fpsLimit !== null}
               controlsApiRef={cameraApiRef}
@@ -589,6 +594,23 @@ export default function App() {
                   <option value="auto">自动（按节日）</option>
                   {SCENE_LIST.map((scene) => (
                     <option key={scene.id} value={scene.id}>{scene.name}</option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="flex items-center justify-between gap-4">
+                <span>城市（天际线）</span>
+                <select
+                  value={settings?.city ?? DEFAULT_CITY_ID}
+                  onChange={(e) => setSetting('city', e.target.value)}
+                  className="bg-black/60 border border-[var(--accent-50)] text-[var(--accent)] px-2 py-1 text-sm max-w-[14rem]"
+                >
+                  {CITY_GROUPS.map((group) => (
+                    <optgroup key={group.region} label={group.region}>
+                      {group.cities.map((city) => (
+                        <option key={city.id} value={city.id}>{city.name} · {city.landmark.label}</option>
+                      ))}
+                    </optgroup>
                   ))}
                 </select>
               </label>
@@ -677,6 +699,7 @@ export default function App() {
                   setSetting('theme', 'iceBlue');
                   setSetting('scene', 'auto');
                   setSetting('sceneText', 'LOVE');
+                  setSetting('city', DEFAULT_CITY_ID);
                   setSetting('frameRate', 'unlimited');
                 }}
                 className="px-4 py-2 border border-[var(--accent-50)] text-[var(--accent-80)] text-xs hover:bg-[var(--accent-10)] transition-colors"

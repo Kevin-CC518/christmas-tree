@@ -8,6 +8,7 @@ import { Foliage } from './Foliage';
 import { Ornaments } from './Ornaments';
 import { Polaroids } from './Polaroids';
 import { FamilyHome } from './FamilyHome';
+import { SkylineCity } from './SkylineCity';
 import { TreeStar } from './TreeStar';
 import { TreeMode, type CameraControlsApi } from '../types';
 import { CAMERA, FOLIAGE as FOILAGE_CONFIG, type ThemePalette } from '../constants';
@@ -31,6 +32,7 @@ interface ExperienceProps {
   theme: ThemePalette;
   sceneId: SceneId;
   sceneText?: string;
+  cityId?: string;
   mouseGesturesEnabled?: boolean;
   frameRateLimited?: boolean;
   controlsApiRef?: React.RefObject<CameraControlsApi | null>;
@@ -119,6 +121,7 @@ export const Experience: React.FC<ExperienceProps> = ({
   theme,
   sceneId,
   sceneText,
+  cityId = 'shanghai',
   mouseGesturesEnabled = true,
   frameRateLimited = false,
   controlsApiRef,
@@ -264,6 +267,7 @@ export const Experience: React.FC<ExperienceProps> = ({
       <group position={[0, -5, 0]}>
         <Foliage mode={mode} count={particleCount ?? FOILAGE_CONFIG.PARTICLE_COUNT} theme={theme} sceneId={sceneId} sceneText={sceneText} />
         {sceneId === 'family-home' && <FamilyHome mode={mode} photos={uploadedPhotos} />}
+        {sceneId === 'skyline' && <SkylineCity mode={mode} cityId={cityId} />}
         {sceneId === 'christmas' && (
           <>
             <Ornaments mode={mode} theme={theme} />

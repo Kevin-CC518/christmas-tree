@@ -10,6 +10,7 @@ interface DesktopSettings {
   theme?: string;
   scene?: string;
   sceneText?: string;
+  city?: string;
   alwaysOnTop?: boolean;
   idleThreshold?: number;
 }

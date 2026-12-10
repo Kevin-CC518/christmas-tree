@@ -25,10 +25,93 @@ const DEFAULT_SETTINGS = {
   theme: 'iceBlue',
   scene: 'auto',
   sceneText: 'LOVE',
+  city: 'shanghai',
   alwaysOnTop: true,
   clickThrough: true,
   idleThreshold: 30,
 };
+
+const CITY_GROUPS = [
+  {
+    region: '华北',
+    cities: [
+      { id: 'beijing', name: '北京', landmark: '天安门' },
+      { id: 'tianjin', name: '天津', landmark: '天津之眼' },
+      { id: 'shijiazhuang', name: '石家庄', landmark: '电视塔' },
+      { id: 'taiyuan', name: '太原', landmark: '双塔寺' },
+      { id: 'hohhot', name: '呼和浩特', landmark: '大召寺' },
+    ],
+  },
+  {
+    region: '东北',
+    cities: [
+      { id: 'shenyang', name: '沈阳', landmark: '沈阳故宫' },
+      { id: 'dalian', name: '大连', landmark: '星海湾大桥' },
+      { id: 'changchun', name: '长春', landmark: '吉林广播电视塔' },
+      { id: 'harbin', name: '哈尔滨', landmark: '圣索菲亚教堂' },
+    ],
+  },
+  {
+    region: '华东',
+    cities: [
+      { id: 'shanghai', name: '上海', landmark: '东方明珠' },
+      { id: 'nanjing', name: '南京', landmark: '长江大桥' },
+      { id: 'hangzhou', name: '杭州', landmark: '雷峰塔' },
+      { id: 'hefei', name: '合肥', landmark: '安徽广播电视塔' },
+      { id: 'fuzhou', name: '福州', landmark: '镇海楼' },
+      { id: 'xiamen', name: '厦门', landmark: '世茂双子塔' },
+      { id: 'nanchang', name: '南昌', landmark: '滕王阁' },
+      { id: 'jinan', name: '济南', landmark: '泉标' },
+      { id: 'qingdao', name: '青岛', landmark: '五月的风' },
+      { id: 'ningbo', name: '宁波', landmark: '中银大厦' },
+    ],
+  },
+  {
+    region: '华中',
+    cities: [
+      { id: 'zhengzhou', name: '郑州', landmark: '中原福塔' },
+      { id: 'wuhan', name: '武汉', landmark: '黄鹤楼' },
+      { id: 'changsha', name: '长沙', landmark: '国金中心' },
+    ],
+  },
+  {
+    region: '华南',
+    cities: [
+      { id: 'guangzhou', name: '广州', landmark: '广州塔' },
+      { id: 'shenzhen', name: '深圳', landmark: '平安金融中心' },
+      { id: 'nanning', name: '南宁', landmark: '国际会展中心' },
+      { id: 'haikou', name: '海口', landmark: '世纪大桥' },
+    ],
+  },
+  {
+    region: '西南',
+    cities: [
+      { id: 'chongqing', name: '重庆', landmark: '洪崖洞' },
+      { id: 'chengdu', name: '成都', landmark: '天府熊猫塔' },
+      { id: 'guiyang', name: '贵阳', landmark: '甲秀楼' },
+      { id: 'kunming', name: '昆明', landmark: '金马碧鸡坊' },
+      { id: 'lhasa', name: '拉萨', landmark: '布达拉宫' },
+    ],
+  },
+  {
+    region: '西北',
+    cities: [
+      { id: 'xian', name: '西安', landmark: '大雁塔' },
+      { id: 'lanzhou', name: '兰州', landmark: '中山桥' },
+      { id: 'xining', name: '西宁', landmark: '塔尔寺' },
+      { id: 'yinchuan', name: '银川', landmark: '鼓楼' },
+      { id: 'urumqi', name: '乌鲁木齐', landmark: '国际大巴扎' },
+    ],
+  },
+  {
+    region: '港澳台',
+    cities: [
+      { id: 'hongkong', name: '香港', landmark: '中银大厦' },
+      { id: 'macau', name: '澳门', landmark: '大三巴牌坊' },
+      { id: 'taipei', name: '台北', landmark: '台北 101' },
+    ],
+  },
+];
 
 function createStore() {
   try {
@@ -307,6 +390,7 @@ function createTray() {
     const gestureMode = store.get('gestureMode');
     const theme = store.get('theme');
     const scene = store.get('scene');
+    const currentCity = store.get('city');
 
     const menu = Menu.buildFromTemplate([
       {
@@ -340,7 +424,20 @@ function createTray() {
           { label: '心形星环', type: 'radio', checked: scene === 'heart', click: () => updateSetting('scene', 'heart') },
           { label: '名字纪念日', type: 'radio', checked: scene === 'initials', click: () => updateSetting('scene', 'initials') },
           { label: '全家福之家', type: 'radio', checked: scene === 'family-home', click: () => updateSetting('scene', 'family-home') },
+          { label: '城市天际线', type: 'radio', checked: scene === 'skyline', click: () => updateSetting('scene', 'skyline') },
         ],
+      },
+      {
+        label: '🏙 天际线城市',
+        submenu: CITY_GROUPS.map((group) => ({
+          label: group.region,
+          submenu: group.cities.map((city) => ({
+            label: `${city.name} · ${city.landmark}`,
+            type: 'radio',
+            checked: currentCity === city.id,
+            click: () => updateSetting('city', city.id),
+          })),
+        })),
       },
       {
         label: '📷 照片文件夹...',
