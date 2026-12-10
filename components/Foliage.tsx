@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { TreeMode } from '../types';
 import { FOLIAGE, type ThemePalette } from '../constants';
 import { getScene } from '../scenes/registry';
-import type { SceneId } from '../scenes/types';
+import type { SceneId, SceneShape } from '../scenes/types';
 
 interface FoliageProps {
   mode: TreeMode;
@@ -12,6 +12,8 @@ interface FoliageProps {
   theme: ThemePalette;
   sceneId: SceneId;
   sceneText?: string;
+  shape?: SceneShape;
+  shapeKey?: string | number;
 }
 
 const vertexShader = `
@@ -93,15 +95,16 @@ const fragmentShader = `
   }
 `;
 
-export const Foliage: React.FC<FoliageProps> = ({ mode, count = FOLIAGE.PARTICLE_COUNT, theme, sceneId, sceneText }) => {
+export const Foliage: React.FC<FoliageProps> = ({ mode, count = FOLIAGE.PARTICLE_COUNT, theme, sceneId, sceneText, shape, shapeKey }) => {
   const meshRef = useRef<THREE.Points>(null);
   const progressRef = useRef(0);
 
   const definition = getScene(sceneId);
-  const { chaosPositions, targetPositions, randoms } = useMemo(
-    () => definition.buildShape({ count, text: sceneText }),
-    [definition, count, sceneText]
+  const generatedShape = useMemo(
+    () => shape ? null : definition.buildShape({ count, text: sceneText }),
+    [definition, count, sceneText, shape]
   );
+  const { chaosPositions, targetPositions, randoms } = shape ?? generatedShape!;
 
   const uniforms = useMemo(() => ({
     uTime: { value: 0 },
@@ -124,7 +127,7 @@ export const Foliage: React.FC<FoliageProps> = ({ mode, count = FOLIAGE.PARTICLE
 
   return (
     <points key={sceneId} ref={meshRef}>
-      <bufferGeometry>
+      <bufferGeometry key={shapeKey ?? `${sceneId}-${count}-${sceneText ?? ''}`}>
         <bufferAttribute
           attach="attributes-position"
           args={[chaosPositions, 3]}

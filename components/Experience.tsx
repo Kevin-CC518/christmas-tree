@@ -13,6 +13,8 @@ import { BirthdayCake } from './BirthdayCake';
 import { MoonFestival } from './MoonFestival';
 import { SkylineCity } from './SkylineCity';
 import { SpringFestival } from './SpringFestival';
+import { SilhouetteParticles } from './SilhouetteParticles';
+import { MemoryPhotos } from './MemoryPhotos';
 import { TreeStar } from './TreeStar';
 import { TreeMode, type CameraControlsApi } from '../types';
 import { CAMERA, FOLIAGE as FOILAGE_CONFIG, type ThemePalette } from '../constants';
@@ -271,8 +273,26 @@ export const Experience: React.FC<ExperienceProps> = ({
       <pointLight position={[-10, 5, -10]} intensity={1} color={theme.accent} />
 
       <group position={[0, -5, 0]}>
-        <Foliage mode={mode} count={particleCount ?? FOILAGE_CONFIG.PARTICLE_COUNT} theme={theme} sceneId={sceneId} sceneText={sceneText} />
+        {sceneId === 'silhouette' ? (
+          <SilhouetteParticles
+            mode={mode}
+            count={particleCount ?? FOILAGE_CONFIG.PARTICLE_COUNT}
+            theme={theme}
+            photos={uploadedPhotos}
+          />
+        ) : (
+          <Foliage mode={mode} count={particleCount ?? FOILAGE_CONFIG.PARTICLE_COUNT} theme={theme} sceneId={sceneId} sceneText={sceneText} />
+        )}
         {sceneId === 'family-home' && <FamilyHome mode={mode} photos={uploadedPhotos} />}
+        {sceneId === 'growth-tree' && (
+          <MemoryPhotos mode={mode} photos={uploadedPhotos} layout="growth-tree" frameColor="#8A6842" placeholderColor="#6B4A2A" />
+        )}
+        {sceneId === 'city-facade' && (
+          <MemoryPhotos mode={mode} photos={uploadedPhotos} layout="city-facade" frameColor="#6A8CA8" placeholderColor="#6B4A2F" />
+        )}
+        {sceneId === 'galaxy' && (
+          <MemoryPhotos mode={mode} photos={uploadedPhotos} layout="galaxy" frameColor="#66508A" placeholderColor="#50345F" />
+        )}
         {sceneId === 'skyline' && <SkylineCity mode={mode} cityId={cityId} />}
         {sceneId === 'spring' && <SpringFestival mode={mode} />}
         {sceneId === 'moon' && <MoonFestival mode={mode} />}

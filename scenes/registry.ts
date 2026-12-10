@@ -7,6 +7,10 @@ import { birthdayScene } from './birthday';
 import { moonScene } from './moon';
 import { skylineScene } from './skyline';
 import { springScene } from './spring';
+import { silhouetteScene } from './silhouette';
+import { growthTreeScene } from './growthTree';
+import { cityFacadeScene } from './cityFacade';
+import { galaxyScene } from './galaxy';
 import type { SceneDefinition, SceneId } from './types';
 
 const REGISTRY: Partial<Record<SceneId, SceneDefinition>> = {
@@ -19,6 +23,10 @@ const REGISTRY: Partial<Record<SceneId, SceneDefinition>> = {
   moon: moonScene,
   birthday: birthdayScene,
   audio: audioScene,
+  silhouette: silhouetteScene,
+  'growth-tree': growthTreeScene,
+  'city-facade': cityFacadeScene,
+  galaxy: galaxyScene,
 };
 
 export const SCENE_LIST: SceneDefinition[] = Object.values(REGISTRY);

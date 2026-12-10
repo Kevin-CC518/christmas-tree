@@ -1,15 +1,16 @@
 # 🖼️ Live Memory Wallpaper
 
-A controllable live desktop wallpaper built with React 19, Three.js, Electron, and Wallpaper Engine. It now includes nine switchable 3D scenes, local photo memories, festival automation, and an opt-in microphone spectrum experiment.
+A controllable live desktop wallpaper built with React 19, Three.js, Electron, and Wallpaper Engine. It now includes thirteen switchable 3D scenes, local photo memories, festival automation, and an opt-in microphone spectrum experiment.
 
 ## Current Status (2026-12-10)
 
-- **Code complete:** multi-scene Phase 0–5, including Christmas, heart, initials, family home, skyline, Spring Festival, Mid-Autumn Festival, birthday, and audio spectrum scenes.
+- **Code complete:** multi-scene Phase 0–6, including Christmas, heart, initials, family home, silhouette, growth tree, skyline, city photo facade, Spring Festival, Mid-Autumn Festival, birthday, galaxy, and audio spectrum scenes.
 - **Skyline:** 39 Chinese cities with procedural low-poly landmarks; no external model downloads.
+- **Photo scenes:** photos remain optional; silhouette samples at most 2 local images, while growth tree, city facade, and galaxy provide 12, 12, and 16 slots respectively.
 - **Audio privacy:** microphone analysis is disabled by default, performs local FFT only, and never records or plays the input back.
-- **Validated:** TypeScript, production build, Electron packaging, packaged smoke tests, festival scene activation, and audio denial fallback.
-- **Still pending:** manual visual/performance acceptance, real microphone and Wallpaper Engine device tests, long-running memory checks, new screenshots/Workshop assets, and the Phase 5 release.
-- **Not yet implemented:** `silhouette`, `growth-tree`, `city-facade`, and `galaxy`; the full photo mosaic/atlas and scene-transition cache remain future enhancements.
+- **Validated:** TypeScript, production build, Electron packaging, packaged smoke tests, festival scene activation, audio denial fallback, and Phase 6 runtime/photo-input tests.
+- **Still pending:** manual visual/performance acceptance, real microphone and Wallpaper Engine device tests, long-running memory checks, new screenshots/Workshop assets, and a new Phase 6 release.
+- **Not yet implemented:** the full photo mosaic/atlas, EXIF/year-based sorting, scene-specific advanced gestures, and scene-transition/build caches remain future enhancements.
 
 ## 📝 Original Prompt
 
@@ -61,7 +62,7 @@ TargetPosition：构成树木圆锥形状的目标坐标。 在 useFrame 中根�
 
 ### Scene Selection
 
-Open **Settings → Scene** to switch between the nine registered scenes. Spring Festival and Mid-Autumn Festival are selected automatically by lunar date in `auto` mode; Christmas remains the fallback.
+Open **Settings → Scene** to switch between the thirteen registered scenes. Spring Festival and Mid-Autumn Festival are selected automatically by lunar date in `auto` mode; Christmas remains the fallback.
 
 For **Audio Spectrum**, select the scene and then explicitly enable **Microphone Spectrum**. If permission is denied or the microphone is disabled, an idle waveform is shown without accessing device data.
 
@@ -79,8 +80,11 @@ The scene, scene text, city, theme, gestures, camera, and microphone options are
 ### Photo Upload & Sharing
 
 1. **Upload Photos:**
-   - Click "上传照片" button to select up to 22 images
-   - Photos will appear as polaroids on the Christmas tree
+   - Click "上传照片" to select multiple images
+   - Photos are optional: every scene has a particle form or warm placeholders when no photos are loaded
+   - Photos appear as polaroids on the Christmas tree
+   - Silhouette uses at most 2 images; growth tree, city facade, and galaxy display at most 12, 12, and 16 images respectively in upload order
+   - Folder drag-and-drop accepts up to 50 images; no local photo is uploaded unless sharing is explicitly requested
 
 2. **Generate Share Link:**
    - After uploading photos, click "生成分享链接"
@@ -127,9 +131,11 @@ When no hand is detected, you can:
 - AWS SDK S3 Client for R2 integration
 
 ### Features
-- Nine registered 3D scenes with CHAOS ↔ FORMED transitions
+- Thirteen registered 3D scenes with CHAOS ↔ FORMED transitions
 - Hand, mouse, keyboard, and trackpad controls
 - Local photo frames, polaroids, drag-and-drop folders, and cloud sharing
+- Local Canvas threshold/Sobel silhouette sampling with built-in fallback shapes
+- Deterministic growth-tree, city-facade, and galaxy photo layouts with fixed slot limits
 - Automatic Spring Festival, Mid-Autumn Festival, and Christmas scene selection
 - 39-city procedural skyline with landmark and city selectors
 - Opt-in local microphone spectrum visualization with privacy-safe fallback

@@ -7,7 +7,11 @@ export type SceneId =
   | 'spring'
   | 'moon'
   | 'birthday'
-  | 'audio';
+  | 'audio'
+  | 'silhouette'
+  | 'growth-tree'
+  | 'city-facade'
+  | 'galaxy';
 
 export type SceneSetting = 'auto' | SceneId;
 

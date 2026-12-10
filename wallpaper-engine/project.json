@@ -18,10 +18,14 @@
           { "label": "心形星环", "value": "heart" },
           { "label": "名字纪念日", "value": "initials" },
           { "label": "全家福之家", "value": "family-home" },
+          { "label": "双人剪影", "value": "silhouette" },
+          { "label": "成长树", "value": "growth-tree" },
           { "label": "城市天际线", "value": "skyline" },
+          { "label": "城市照片立面", "value": "city-facade" },
           { "label": "福字烟花", "value": "spring" },
           { "label": "月兔桂影", "value": "moon" },
           { "label": "生日蛋糕", "value": "birthday" },
+          { "label": "记忆银河", "value": "galaxy" },
           { "label": "音乐律动（实验）", "value": "audio" }
         ]
       },
