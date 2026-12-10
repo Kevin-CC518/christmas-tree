@@ -6,7 +6,59 @@
   "filetype": "web",
   "general": {
     "supportsaudio": false,
-    "supportspause": true
+    "supportspause": true,
+    "properties": {
+      "theme": {
+        "type": "combo",
+        "text": "颜色主题",
+        "value": "iceBlue",
+        "options": [
+          { "label": "冰蓝银白", "value": "iceBlue" },
+          { "label": "金红圣诞", "value": "goldRed" },
+          { "label": "深蓝夜空", "value": "sapphire" }
+        ]
+      },
+      "particleDensity": {
+        "type": "slider",
+        "text": "粒子密度",
+        "min": 3000,
+        "max": 24000,
+        "step": 1000,
+        "value": 12000
+      },
+      "frameRate": {
+        "type": "combo",
+        "text": "帧率上限",
+        "value": "unlimited",
+        "options": [
+          { "label": "不限", "value": "unlimited" },
+          { "label": "60 FPS", "value": "60" },
+          { "label": "30 FPS", "value": "30" }
+        ]
+      },
+      "gestureMode": {
+        "type": "combo",
+        "text": "手势控制",
+        "value": "all",
+        "options": [
+          { "label": "全部开启", "value": "all" },
+          { "label": "仅摄像头", "value": "camera" },
+          { "label": "仅鼠标", "value": "mouse" },
+          { "label": "仅键盘", "value": "keyboard" },
+          { "label": "全部关闭", "value": "none" }
+        ]
+      },
+      "photoUrls": {
+        "type": "text",
+        "text": "照片 URL（逗号或空格分隔）",
+        "value": ""
+      },
+      "enableCamera": {
+        "type": "bool",
+        "text": "启用手势摄像头",
+        "value": false
+      }
+    }
   },
   "contentrating": "Everyone",
   "tags": ["Christmas", "Holiday", "Interactive", "3D", "WebGL"]

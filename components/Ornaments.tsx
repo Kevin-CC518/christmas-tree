@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useLayoutEffect } from 'react';
+import React, { useMemo, useRef, useLayoutEffect, useEffect } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { TreeMode } from '../types';
@@ -25,9 +25,95 @@ function smoothstep(t: number): number {
   return t * t * (3 - 2 * t);
 }
 
-interface MeshGroup {
-  ref: React.RefObject<THREE.InstancedMesh | null>;
-  data: InstanceData[];
+interface Uniforms {
+  uProgress: { value: number };
+  uTime: { value: number };
+}
+
+interface GpuMeshData {
+  geometry: THREE.BufferGeometry;
+  material: THREE.MeshStandardMaterial;
+  count: number;
+}
+
+/**
+ * 把过渡动画放到顶点着色器：chaos -> target 插值、漂浮、彩灯脉冲。
+ * 球体与彩灯不再每帧在 CPU 上写 600 次矩阵。
+ */
+function createGpuMesh(
+  data: InstanceData[],
+  kind: 'ball' | 'light',
+  uniforms: Uniforms
+): GpuMeshData {
+  const chaos = new Float32Array(data.length * 3);
+  const target = new Float32Array(data.length * 3);
+  const scale = new Float32Array(data.length);
+  const speed = new Float32Array(data.length);
+  const phase = new Float32Array(data.length);
+
+  data.forEach((item, i) => {
+    chaos.set([item.chaosPos.x, item.chaosPos.y, item.chaosPos.z], i * 3);
+    target.set([item.targetPos.x, item.targetPos.y, item.targetPos.z], i * 3);
+    scale[i] = item.scale;
+    speed[i] = item.speed;
+    phase[i] = item.chaosPos.x;
+  });
+
+  const geometry = new THREE.SphereGeometry(1, kind === 'light' ? 8 : 32, kind === 'light' ? 8 : 32);
+  geometry.setAttribute('aChaos', new THREE.InstancedBufferAttribute(chaos, 3));
+  geometry.setAttribute('aTarget', new THREE.InstancedBufferAttribute(target, 3));
+  geometry.setAttribute('aScale', new THREE.InstancedBufferAttribute(scale, 1));
+  geometry.setAttribute('aSpeed', new THREE.InstancedBufferAttribute(speed, 1));
+  geometry.setAttribute('aPhase', new THREE.InstancedBufferAttribute(phase, 1));
+
+  const material =
+    kind === 'ball'
+      ? new THREE.MeshStandardMaterial({ roughness: 0.1, metalness: 0.9, envMapIntensity: 1.5 })
+      : new THREE.MeshStandardMaterial({
+          roughness: 1,
+          metalness: 0,
+          color: new THREE.Color('white'),
+          emissive: new THREE.Color('white'),
+          emissiveIntensity: 2,
+          toneMapped: false,
+        });
+
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uProgress = uniforms.uProgress;
+    shader.uniforms.uTime = uniforms.uTime;
+
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        attribute vec3 aChaos;
+        attribute vec3 aTarget;
+        attribute float aScale;
+        attribute float aSpeed;
+        attribute float aPhase;
+        uniform float uProgress;
+        uniform float uTime;`
+      )
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        float ornamentP = smoothstep(0.0, 1.0, clamp(uProgress * aSpeed, 0.0, 1.0));
+        vec3 ornamentPos = mix(aChaos, aTarget, ornamentP);
+        if (ornamentP > 0.9) {
+          ornamentPos.y += sin(uTime * 2.0 + aPhase) * 0.003;
+        }
+        transformed = position * aScale;
+        ${
+          kind === 'light'
+            ? 'transformed *= 1.0 + sin(uTime * 5.0 + aPhase) * 0.3;'
+            : ''
+        }
+        transformed += ornamentPos;`
+      );
+  };
+  material.customProgramCacheKey = () => `ornament-${kind}`;
+
+  return { geometry, material, count: data.length };
 }
 
 export const Ornaments: React.FC<OrnamentsProps> = ({ mode, count = OrnConfig.COUNT, theme }) => {
@@ -37,6 +123,11 @@ export const Ornaments: React.FC<OrnamentsProps> = ({ mode, count = OrnConfig.CO
 
   const dummy = useMemo(() => new THREE.Object3D(), []);
   const progressRef = useRef(0);
+
+  const uniforms = useMemo<Uniforms>(
+    () => ({ uProgress: { value: 0 }, uTime: { value: 0 } }),
+    []
+  );
 
   const { ballsData, giftsData, lightsData } = useMemo(() => {
     const _balls: InstanceData[] = [];
@@ -78,7 +169,7 @@ export const Ornaments: React.FC<OrnamentsProps> = ({ mode, count = OrnConfig.CO
       );
 
       const scale = type === 'light' ? 0.15 : 0.2 + Math.random() * 0.25;
-      const color = type === 'light' ? new THREE.Color("#FFFFAA") : palette[Math.floor(Math.random() * palette.length)];
+      const color = type === 'light' ? new THREE.Color('#FFFFAA') : palette[Math.floor(Math.random() * palette.length)];
 
       const data: InstanceData = { chaosPos, targetPos, type, color, scale, speed: 0.5 + Math.random() * 1.5 };
 
@@ -90,84 +181,112 @@ export const Ornaments: React.FC<OrnamentsProps> = ({ mode, count = OrnConfig.CO
     return { ballsData: _balls, giftsData: _gifts, lightsData: _lights };
   }, [count, theme]);
 
+  const ballMesh = useMemo(() => createGpuMesh(ballsData, 'ball', uniforms), [ballsData, uniforms]);
+  const lightMesh = useMemo(() => createGpuMesh(lightsData, 'light', uniforms), [lightsData, uniforms]);
+
+  useEffect(() => {
+    return () => {
+      ballMesh.geometry.dispose();
+      ballMesh.material.dispose();
+    };
+  }, [ballMesh]);
+
+  useEffect(() => {
+    return () => {
+      lightMesh.geometry.dispose();
+      lightMesh.material.dispose();
+    };
+  }, [lightMesh]);
+
   useLayoutEffect(() => {
-    const groups: MeshGroup[] = [
-      { ref: ballsRef, data: ballsData },
-      { ref: giftsRef, data: giftsData },
-      { ref: lightsRef, data: lightsData },
-    ];
-    for (const { ref, data } of groups) {
-      if (ref.current) {
-        data.forEach((d, i) => {
-          ref.current!.setColorAt(i, d.color);
-        });
-        ref.current.instanceColor!.needsUpdate = true;
-      }
+    const identity = new THREE.Matrix4();
+
+    const balls = ballsRef.current;
+    if (balls) {
+      ballsData.forEach((item, i) => {
+        balls.setColorAt(i, item.color);
+        balls.setMatrixAt(i, identity);
+      });
+      if (balls.instanceColor) balls.instanceColor.needsUpdate = true;
+      balls.instanceMatrix.needsUpdate = true;
     }
-  }, [ballsData, giftsData, lightsData]);
+
+    const gifts = giftsRef.current;
+    if (gifts) {
+      giftsData.forEach((item, i) => {
+        gifts.setColorAt(i, item.color);
+      });
+      if (gifts.instanceColor) gifts.instanceColor.needsUpdate = true;
+    }
+
+    const lights = lightsRef.current;
+    if (lights) {
+      lightsData.forEach((_item, i) => lights.setMatrixAt(i, identity));
+      lights.instanceMatrix.needsUpdate = true;
+    }
+  }, [ballsData, giftsData, lightsData, ballMesh, lightMesh]);
 
   useFrame((state, delta) => {
-    progressRef.current = THREE.MathUtils.lerp(progressRef.current, mode === TreeMode.FORMED ? 1 : 0, delta * OrnConfig.PROGRESS_LERP);
+    progressRef.current = THREE.MathUtils.lerp(
+      progressRef.current,
+      mode === TreeMode.FORMED ? 1 : 0,
+      delta * OrnConfig.PROGRESS_LERP
+    );
     const p = progressRef.current;
+    uniforms.uProgress.value = p;
+    uniforms.uTime.value = state.clock.elapsedTime;
+
+    const gifts = giftsRef.current;
+    if (!gifts || giftsData.length === 0) return;
+
+    const { GIFT_ROTATION_SPEED_X, GIFT_ROTATION_SPEED_Y } = OrnConfig;
     const time = state.clock.elapsedTime;
 
-    const updateMesh = (mesh: THREE.InstancedMesh, data: InstanceData[]) => {
-      const { GIFT_ROTATION_SPEED_X, GIFT_ROTATION_SPEED_Y, LIGHT_PULSE_SPEED, LIGHT_PULSE_STRENGTH } = OrnConfig;
+    for (let i = 0; i < giftsData.length; i++) {
+      const d = giftsData[i];
+      const localP = THREE.MathUtils.clamp(smoothstep(p * d.speed), 0, 1);
 
-      for (let i = 0; i < data.length; i++) {
-        const d = data[i];
-        const localP = THREE.MathUtils.clamp(smoothstep(p * d.speed), 0, 1);
+      dummy.position.set(
+        d.chaosPos.x + (d.targetPos.x - d.chaosPos.x) * localP,
+        d.chaosPos.y + (d.targetPos.y - d.chaosPos.y) * localP,
+        d.chaosPos.z + (d.targetPos.z - d.chaosPos.z) * localP
+      );
 
-        dummy.position.set(
-          d.chaosPos.x + (d.targetPos.x - d.chaosPos.x) * localP,
-          d.chaosPos.y + (d.targetPos.y - d.chaosPos.y) * localP,
-          d.chaosPos.z + (d.targetPos.z - d.chaosPos.z) * localP
-        );
-
-        if (localP > 0.9) {
-          dummy.position.y += Math.sin(time * 2 + d.chaosPos.x) * 0.003;
-        }
-
-        if (d.type === 'gift') {
-          dummy.rotation.x += delta * GIFT_ROTATION_SPEED_X;
-          dummy.rotation.y += delta * GIFT_ROTATION_SPEED_Y;
-        } else {
-          dummy.lookAt(0, dummy.position.y, 0);
-        }
-
-        let s = d.scale;
-        if (d.type === 'light') {
-          s *= 1 + Math.sin(time * LIGHT_PULSE_SPEED + d.chaosPos.y) * LIGHT_PULSE_STRENGTH;
-        }
-        dummy.scale.setScalar(s);
-
-        dummy.updateMatrix();
-        mesh.setMatrixAt(i, dummy.matrix);
+      if (localP > 0.9) {
+        dummy.position.y += Math.sin(time * 2 + d.chaosPos.x) * 0.003;
       }
-      mesh.instanceMatrix.needsUpdate = true;
-    };
 
-    if (ballsRef.current) updateMesh(ballsRef.current, ballsData);
-    if (giftsRef.current) updateMesh(giftsRef.current, giftsData);
-    if (lightsRef.current) updateMesh(lightsRef.current, lightsData);
+      dummy.rotation.set(
+        time * GIFT_ROTATION_SPEED_X + d.chaosPos.x,
+        time * GIFT_ROTATION_SPEED_Y + d.chaosPos.y,
+        0
+      );
+      dummy.scale.setScalar(d.scale);
+
+      dummy.updateMatrix();
+      gifts.setMatrixAt(i, dummy.matrix);
+    }
+    gifts.instanceMatrix.needsUpdate = true;
   });
 
   return (
     <>
-      <instancedMesh ref={ballsRef} args={[undefined, undefined, ballsData.length]}>
-        <sphereGeometry args={[1, 32, 32]} />
-        <meshStandardMaterial roughness={0.1} metalness={0.9} envMapIntensity={1.5} />
-      </instancedMesh>
+      <instancedMesh
+        ref={ballsRef}
+        args={[ballMesh.geometry, ballMesh.material, ballMesh.count]}
+        frustumCulled={false}
+      />
 
-      <instancedMesh ref={giftsRef} args={[undefined, undefined, giftsData.length]}>
+      <instancedMesh ref={giftsRef} args={[undefined, undefined, giftsData.length]} frustumCulled={false}>
         <boxGeometry args={[1, 1, 1]} />
         <meshStandardMaterial roughness={0.3} metalness={0.5} color="#ffffff" />
       </instancedMesh>
 
-      <instancedMesh ref={lightsRef} args={[undefined, undefined, lightsData.length]}>
-        <sphereGeometry args={[1, 8, 8]} />
-        <meshStandardMaterial emissive="white" emissiveIntensity={2} toneMapped={false} color="white" />
-      </instancedMesh>
+      <instancedMesh
+        ref={lightsRef}
+        args={[lightMesh.geometry, lightMesh.material, lightMesh.count]}
+        frustumCulled={false}
+      />
     </>
   );
 };

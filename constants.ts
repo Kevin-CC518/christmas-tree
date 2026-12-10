@@ -52,6 +52,15 @@ export function getTheme(id?: string | null): ThemePalette {
   return THEMES[(id as ThemeId) ?? 'iceBlue'] ?? THEMES.iceBlue;
 }
 
+export function withAlpha(hex: string, alpha: number): string {
+  const raw = hex.replace('#', '');
+  const full = raw.length === 3 ? raw.split('').map((c) => c + c).join('') : raw;
+  const r = parseInt(full.slice(0, 2), 16);
+  const g = parseInt(full.slice(2, 4), 16);
+  const b = parseInt(full.slice(4, 6), 16);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
 export const FOLIAGE = {
   PARTICLE_COUNT: 12000,
   HEIGHT: 12,
@@ -87,7 +96,7 @@ export const POLAROIDS = {
   MAX_COUNT: 22,
   HEIGHT: 9,
   MAX_RADIUS: 5.0,
-  DETECTION_FRAME_INTERVAL: 3,
+  DETECTION_FRAME_INTERVAL: 6,
   PROGRESS_LERP: 1.0,
 };
 

@@ -2,6 +2,8 @@
   "name": "grand-luxury-interactive-christmas-tree",
   "private": true,
   "version": "1.0.0",
+  "description": "Interactive 3D Christmas tree desktop wallpaper with photos and gesture control",
+  "author": "Kevin-CC518",
   "main": "electron/main.cjs",
   "type": "module",
   "scripts": {
@@ -12,6 +14,7 @@
     "build:wallpaper": "npm run build && node scripts/pack-wallpaper.js",
     "preview": "vite preview",
     "download-model": "node scripts/download-model.js",
+    "smoke": "node scripts/smoke-test.cjs",
     "postinstall": "npm run download-model"
   },
   "dependencies": {

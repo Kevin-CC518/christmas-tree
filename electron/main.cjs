@@ -1,4 +1,16 @@
-const { app, BrowserWindow, Tray, Menu, ipcMain, powerMonitor, screen, nativeImage, dialog } = require('electron');
+const {
+  app,
+  BrowserWindow,
+  Tray,
+  Menu,
+  ipcMain,
+  powerMonitor,
+  screen,
+  nativeImage,
+  dialog,
+  shell,
+  session,
+} = require('electron');
 const path = require('path');
 const fs = require('fs');
 const Store = require('electron-store').default;
@@ -19,16 +31,85 @@ const store = new Store({
 });
 
 let mainWindow = null;
+const windows = new Set();
 let tray = null;
 let rebuildTrayMenu = null;
 let isQuitting = false;
+let cachedPhotos = [];
 
 const isDev = process.env.NODE_ENV === 'development';
 
+function log(level, ...args) {
+  const text = args
+    .map((arg) => {
+      if (typeof arg === 'string') return arg;
+      if (arg instanceof Error) return arg.stack || arg.message;
+      try {
+        return JSON.stringify(arg);
+      } catch {
+        return String(arg);
+      }
+    })
+    .join(' ');
+  const line = `[${new Date().toISOString()}] [${level}] ${text}\n`;
+  try {
+    const dir = path.join(app.getPath('userData'), 'logs');
+    fs.mkdirSync(dir, { recursive: true });
+    const file = path.join(dir, 'main.log');
+    const stat = fs.existsSync(file) ? fs.statSync(file) : null;
+    if (stat && stat.size > 1024 * 1024) {
+      fs.writeFileSync(file, line);
+    } else {
+      fs.appendFileSync(file, line);
+    }
+  } catch {
+    // 日志失败不影响主流程
+  }
+  if (level === 'error') console.error(...args);
+  else console.log(...args);
+}
+
+process.on('uncaughtException', (err) => log('error', 'uncaughtException', err));
+process.on('unhandledRejection', (reason) => log('error', 'unhandledRejection', reason));
+
+function getWindows() {
+  return [...windows].filter((win) => !win.isDestroyed());
+}
+
+function openDialog(options) {
+  const parent = getWindows()[0];
+  return parent ? dialog.showOpenDialog(parent, options) : dialog.showOpenDialog(options);
+}
+
+function messageBox(options) {
+  const parent = getWindows()[0];
+  return parent ? dialog.showMessageBox(parent, options) : dialog.showMessageBox(options);
+}
+
+function broadcast(channel, payload, excludeWebContentsId) {
+  for (const win of getWindows()) {
+    if (excludeWebContentsId && win.webContents.id === excludeWebContentsId) continue;
+    win.webContents.send(channel, payload);
+  }
+}
+
 function applyClickThrough(enabled) {
-  if (!mainWindow || mainWindow.isDestroyed()) return;
-  // forward: true 让窗口仍能收到 mousemove，点击事件则穿透到桌面/其他应用
-  mainWindow.setIgnoreMouseEvents(enabled, { forward: true });
+  for (const win of getWindows()) {
+    // forward: true 让窗口仍能收到 mousemove，点击事件则穿透到桌面/其他应用
+    win.setIgnoreMouseEvents(Boolean(enabled), { forward: true });
+  }
+}
+
+function applyAlwaysOnTop(enabled) {
+  for (const win of getWindows()) {
+    win.setAlwaysOnTop(Boolean(enabled), 'screen-saver');
+  }
+}
+
+function showAllWindows(focus = true) {
+  const targets = getWindows();
+  targets.forEach((win) => win.show());
+  if (focus && targets[0]) targets[0].focus();
 }
 
 function updateTrayTooltip() {
@@ -41,14 +122,42 @@ function updateTrayTooltip() {
   );
 }
 
-function createMainWindow() {
-  const { width, height } = screen.getPrimaryDisplay().workAreaSize;
+function setupContentSecurityPolicy() {
+  if (!app.isPackaged) return;
+  const csp = [
+    "default-src 'self'",
+    // MediaPipe 的 wasm 胶水代码需要 eval；后续若改为本地打包可收紧
+    "script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval' https://cdn.jsdelivr.net",
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "font-src 'self' data: https://fonts.gstatic.com",
+    "img-src 'self' data: blob: https:",
+    "media-src 'self' blob:",
+    "connect-src 'self' data: blob: https://cdn.jsdelivr.net https://storage.googleapis.com",
+    "worker-src 'self' blob:",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'none'",
+  ].join('; ');
 
-  mainWindow = new BrowserWindow({
+  session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
+    callback({
+      responseHeaders: {
+        ...details.responseHeaders,
+        'Content-Security-Policy': [csp],
+      },
+    });
+  });
+}
+
+function createWindowForDisplay(display) {
+  const { x, y, width, height } = display.bounds;
+  const isFirst = windows.size === 0;
+
+  const win = new BrowserWindow({
     width,
     height,
-    x: 0,
-    y: 0,
+    x,
+    y,
     frame: false,
     transparent: true,
     resizable: false,
@@ -64,34 +173,97 @@ function createMainWindow() {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: false,
+      sandbox: true,
       backgroundThrottling: false,
       spellcheck: false,
       webgl: true,
     },
   });
 
-  mainWindow.setAlwaysOnTop(store.get('alwaysOnTop'), 'screen-saver');
+  win.__displayId = display.id;
+  windows.add(win);
+  if (isFirst) mainWindow = win;
 
-  mainWindow.once('ready-to-show', () => {
-    applyClickThrough(store.get('clickThrough'));
-    mainWindow.show();
+  win.setAlwaysOnTop(store.get('alwaysOnTop'), 'screen-saver');
+
+  win.once('ready-to-show', () => {
+    win.setIgnoreMouseEvents(Boolean(store.get('clickThrough')), { forward: true });
+    win.show();
   });
 
-  mainWindow.on('closed', () => {
-    mainWindow = null;
+  win.on('closed', () => {
+    windows.delete(win);
+    if (mainWindow === win) {
+      mainWindow = getWindows()[0] || null;
+    }
   });
 
-  mainWindow.webContents.on('did-finish-load', () => {
-    mainWindow.webContents.send('settings:init', store.store);
+  win.webContents.on('did-finish-load', () => {
+    win.webContents.send('settings:init', store.store);
+    if (cachedPhotos.length > 0) {
+      win.webContents.send('photos:loaded', cachedPhotos);
+    }
+  });
+
+  win.webContents.on('console-message', (_event, details, message) => {
+    const level = typeof details === 'object' && details !== null ? details.level : details;
+    const text = typeof details === 'object' && details !== null ? details.message : message;
+    if (level === 3 || level === 'error') {
+      log('error', `renderer: ${text}`);
+    }
+  });
+
+  win.webContents.on('render-process-gone', (_event, details) => {
+    log('error', 'render-process-gone', details);
+    if (!isQuitting && details.reason !== 'clean-exit') {
+      setTimeout(() => {
+        if (!win.isDestroyed()) win.reload();
+      }, 1000);
+    }
+  });
+
+  win.on('unresponsive', () => {
+    log('warn', 'window unresponsive, reloading');
+    if (!win.isDestroyed()) win.reload();
   });
 
   if (isDev) {
-    mainWindow.loadURL('http://localhost:3010');
-    mainWindow.webContents.openDevTools({ mode: 'detach' });
+    win.loadURL('http://localhost:3010');
+    if (isFirst) win.webContents.openDevTools({ mode: 'detach' });
   } else {
-    mainWindow.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));
+    win.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));
   }
+
+  return win;
+}
+
+function createWindowsForAllDisplays() {
+  const displays = screen.getAllDisplays();
+  log('info', `creating windows for ${displays.length} display(s)`);
+  displays.forEach((display) => createWindowForDisplay(display));
+}
+
+function setupDisplayWatcher() {
+  screen.on('display-added', (_event, display) => {
+    if (getWindows().some((win) => win.__displayId === display.id)) return;
+    log('info', 'display-added', display.id);
+    createWindowForDisplay(display);
+  });
+
+  screen.on('display-removed', (_event, display) => {
+    const win = getWindows().find((item) => item.__displayId === display.id);
+    if (win) {
+      log('info', 'display-removed', display.id);
+      win.destroy();
+    }
+  });
+
+  screen.on('display-metrics-changed', (_event, display) => {
+    const win = getWindows().find((item) => item.__displayId === display.id);
+    if (win && !win.isDestroyed()) {
+      win.setBounds(display.bounds);
+    }
+  });
 }
 
 function createTray() {
@@ -139,15 +311,14 @@ function createTray() {
       {
         label: '📷 照片文件夹...',
         click: async () => {
-          const { dialog } = require('electron');
-          const result = await dialog.showOpenDialog(mainWindow, {
+          const result = await openDialog({
             properties: ['openDirectory'],
             title: '选择照片文件夹',
           });
           if (!result.canceled && result.filePaths.length > 0) {
             updateSetting('photoFolder', result.filePaths[0]);
-            const photos = readPhotoFolder(result.filePaths[0]);
-            mainWindow.webContents.send('photos:loaded', photos);
+            cachedPhotos = readPhotoFolder(result.filePaths[0]);
+            broadcast('photos:loaded', cachedPhotos);
           }
         },
       },
@@ -158,13 +329,10 @@ function createTray() {
         checked: store.get('clickThrough'),
         click: (item) => {
           updateSetting('clickThrough', item.checked);
-          if (mainWindow) {
-            if (item.checked) {
-              mainWindow.blur();
-            } else {
-              mainWindow.show();
-              mainWindow.focus();
-            }
+          if (item.checked) {
+            getWindows().forEach((win) => win.blur());
+          } else {
+            showAllWindows(true);
           }
         },
       },
@@ -182,20 +350,17 @@ function createTray() {
         checked: store.get('autoStart'),
         click: (item) => {
           updateSetting('autoStart', item.checked);
-          if (app.isPackaged) {
-            app.setLoginItemSettings({ openAtLogin: item.checked });
-          }
         },
       },
       { type: 'separator' },
       {
         label: '⚙ 设置...',
         click: () => {
-          if (!mainWindow) return;
+          const target = getWindows()[0];
+          if (!target) return;
           if (store.get('clickThrough')) updateSetting('clickThrough', false);
-          mainWindow.show();
-          mainWindow.focus();
-          mainWindow.webContents.send('ui:openSettings');
+          showAllWindows(true);
+          target.webContents.send('ui:openSettings');
         },
       },
       {
@@ -207,12 +372,14 @@ function createTray() {
           else if (result.status === 'available') message = `发现新版本 v${result.version}，正在后台下载。`;
           else if (result.status === 'none') message = '已是最新版本。';
           else if (result.status === 'error') message = `检查更新失败：${result.message || '未知错误'}`;
-          dialog.showMessageBox(mainWindow, { type: 'info', title: '检查更新', message });
+          messageBox({ type: 'info', title: '检查更新', message });
         },
       },
       {
         label: '🔄 重新加载',
-        click: () => { if (mainWindow) mainWindow.reload(); },
+        click: () => {
+          getWindows().forEach((win) => win.reload());
+        },
       },
       {
         label: '❌ 退出',
@@ -226,32 +393,32 @@ function createTray() {
   rebuildTrayMenu = updateMenu;
 
   tray.on('click', () => {
-    if (mainWindow) {
-      if (mainWindow.isVisible()) {
-        mainWindow.hide();
-      } else {
-        mainWindow.show();
-        mainWindow.focus();
-      }
-    }
+    showAllWindows(true);
+  });
+
+  tray.on('double-click', () => {
+    const visible = getWindows().some((win) => win.isVisible());
+    if (visible) getWindows().forEach((win) => win.hide());
+    else showAllWindows(true);
   });
 }
 
-function broadcastSetting(key, value) {
-  if (mainWindow && !mainWindow.isDestroyed()) {
-    mainWindow.webContents.send('settings:update', { key, value });
+function applySetting(key, value) {
+  store.set(key, value);
+
+  if (key === 'clickThrough') applyClickThrough(Boolean(value));
+  if (key === 'alwaysOnTop') applyAlwaysOnTop(Boolean(value));
+  if (key === 'autoStart' && app.isPackaged) {
+    app.setLoginItemSettings({ openAtLogin: Boolean(value) });
   }
+
+  broadcast('settings:update', { key, value });
+  updateTrayTooltip();
+  rebuildTrayMenu?.();
 }
 
 function updateSetting(key, value) {
-  store.set(key, value);
-  if (key === 'clickThrough') applyClickThrough(Boolean(value));
-  if (key === 'alwaysOnTop' && mainWindow && !mainWindow.isDestroyed()) {
-    mainWindow.setAlwaysOnTop(Boolean(value), 'screen-saver');
-  }
-  broadcastSetting(key, value);
-  updateTrayTooltip();
-  rebuildTrayMenu?.();
+  applySetting(key, value);
 }
 
 function applyAutoStart() {
@@ -266,12 +433,19 @@ function getUpdater() {
   const { autoUpdater } = require('electron-updater');
   autoUpdater.autoDownload = true;
   autoUpdater.autoInstallOnAppQuit = true;
+
+  const mirror = process.env.UPDATE_MIRROR;
+  if (mirror) {
+    autoUpdater.setFeedURL({ provider: 'generic', url: mirror });
+    log('info', 'using UPDATE_MIRROR', mirror);
+  }
+
   autoUpdater.on('error', (err) => {
-    console.error('[updater]', err);
+    log('error', '[updater]', err);
   });
   autoUpdater.on('update-downloaded', (info) => {
-    dialog
-      .showMessageBox(mainWindow, {
+    log('info', 'update downloaded', info.version);
+    messageBox({
         type: 'info',
         title: '更新已下载',
         message: `新版本 v${info.version} 已下载完成，是否立即重启？`,
@@ -304,11 +478,22 @@ async function checkForUpdates() {
   }
 }
 
+function setupSilentUpdateCheck() {
+  if (!app.isPackaged) return;
+  setTimeout(() => {
+    checkForUpdates().then((result) => {
+      if (result.status === 'available') {
+        log('info', 'silent update available', result.version);
+      }
+    }).catch((err) => log('error', 'silent update check failed', err));
+  }, 10_000);
+}
+
 function readPhotoFolder(folderPath) {
   try {
     const files = fs.readdirSync(folderPath);
     const imageExts = ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.bmp'];
-    const photos = files
+    return files
       .filter((f) => imageExts.includes(path.extname(f).toLowerCase()))
       .slice(0, 50)
       .map((f) => {
@@ -318,9 +503,8 @@ function readPhotoFolder(folderPath) {
         const mimeMap = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp', bmp: 'image/bmp' };
         return `data:${mimeMap[ext] || 'image/jpeg'};base64,${base64}`;
       });
-    return photos;
   } catch (err) {
-    console.error('Error reading photo folder:', err);
+    log('error', 'Error reading photo folder:', err);
     return [];
   }
 }
@@ -330,20 +514,26 @@ function setupIPC() {
 
   ipcMain.handle('app:version', () => app.getVersion());
   ipcMain.handle('app:checkUpdate', () => checkForUpdates());
-  ipcMain.handle('settings:set', (_e, key, value) => {
-    store.set(key, value);
-    if (key === 'clickThrough') applyClickThrough(Boolean(value));
-    if (key === 'alwaysOnTop' && mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.setAlwaysOnTop(Boolean(value), 'screen-saver');
+  ipcMain.handle('app:openExternal', (_event, url) => {
+    if (typeof url === 'string' && /^https:\/\//i.test(url)) {
+      return shell.openExternal(url);
     }
-    updateTrayTooltip();
-    rebuildTrayMenu?.();
-    broadcastSetting(key, value);
+    return false;
+  });
+
+  ipcMain.handle('settings:set', (_event, key, value) => {
+    applySetting(key, value);
     return true;
   });
 
-  ipcMain.handle('photos:readFolder', async (_e, folderPath) => {
+  ipcMain.handle('photos:readFolder', async (_event, folderPath) => {
     return readPhotoFolder(folderPath);
+  });
+
+  ipcMain.handle('photos:sync', (event, photos) => {
+    cachedPhotos = Array.isArray(photos) ? photos.slice(0, 50) : [];
+    broadcast('photos:loaded', cachedPhotos, event.sender.id);
+    return true;
   });
 
   ipcMain.handle('tray:update', () => {
@@ -353,21 +543,15 @@ function setupIPC() {
 
 function setupPowerMonitor() {
   powerMonitor.on('lock-screen', () => {
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.webContents.send('system:lock');
-    }
+    broadcast('system:lock');
   });
 
   powerMonitor.on('unlock-screen', () => {
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.webContents.send('system:unlock');
-    }
+    broadcast('system:unlock');
   });
 
   powerMonitor.on('resume', () => {
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.webContents.send('system:resume');
-    }
+    broadcast('system:resume');
   });
 
   let lastIdle = null;
@@ -376,23 +560,23 @@ function setupPowerMonitor() {
     const idle = powerMonitor.getSystemIdleTime() >= threshold;
     if (idle === lastIdle) return;
     lastIdle = idle;
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.webContents.send('system:idle', idle);
-    }
-  }, 3000);
+    broadcast('system:idle', idle);
+  }, 1000);
 }
 
 app.whenReady().then(() => {
-  createMainWindow();
+  log('info', `app ready v${app.getVersion()} packaged=${app.isPackaged} platform=${process.platform}`);
+  setupContentSecurityPolicy();
+  createWindowsForAllDisplays();
   createTray();
   setupIPC();
   setupPowerMonitor();
+  setupDisplayWatcher();
   applyAutoStart();
+  setupSilentUpdateCheck();
 
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) {
-      createMainWindow();
-    }
+    if (getWindows().length === 0) createWindowsForAllDisplays();
   });
 });
 
@@ -413,11 +597,7 @@ if (!isDev) {
     app.quit();
   } else {
     app.on('second-instance', () => {
-      if (mainWindow) {
-        if (mainWindow.isMinimized()) mainWindow.restore();
-        mainWindow.show();
-        mainWindow.focus();
-      }
+      showAllWindows(true);
     });
   }
 }

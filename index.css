@@ -9,3 +9,17 @@ body, html {
   overflow: hidden;
   background-color: #020810;
 }
+
+:root {
+  --accent: #4fc3f7;
+  --accent-strong: #26bfef;
+  --fg: #e0f4ff;
+  --panel: rgba(2, 8, 16, 0.95);
+}
+
+/* UI 主题过渡：换肤时按钮/边框/标题颜色平滑变化 */
+.ui-themed,
+.ui-themed * {
+  transition: color 0.3s ease, border-color 0.3s ease, background-color 0.3s ease,
+    box-shadow 0.3s ease;
+}

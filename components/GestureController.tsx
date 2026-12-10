@@ -1,8 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import {
-  FilesetResolver,
-  HandLandmarker,
-} from '@mediapipe/tasks-vision';
+import type { HandLandmarker } from '@mediapipe/tasks-vision';
 import { GESTURE } from '../constants';
 
 export interface HandPositionData {
@@ -154,6 +151,7 @@ export function useGestureController({ videoRef, enabled, onError }: UseGestureC
       try {
         emitError(null);
 
+        const { FilesetResolver, HandLandmarker } = await import('@mediapipe/tasks-vision');
         const vision = await FilesetResolver.forVisionTasks(
           'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.9/wasm'
         );

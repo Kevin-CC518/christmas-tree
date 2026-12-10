@@ -2,6 +2,9 @@ appId: com.christmastree.wallpaper
 productName: Christmas Tree
 copyright: Copyright © 2026
 asar: true
+electronLanguages:
+  - zh-CN
+  - en-US
 electronDist: node_modules/electron/dist
 directories:
   output: release

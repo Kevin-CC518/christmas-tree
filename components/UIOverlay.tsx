@@ -227,7 +227,13 @@ export const UIOverlay: React.FC<UIOverlayProps> = ({ mode, onToggle, onPhotosUp
       
       {/* Header */}
       <header className="absolute top-8 left-1/2 transform -translate-x-1/2 flex flex-col items-center">
-        <h1 className="text-4xl md:text-6xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-[#4FC3F7] via-[#E0F4FF] to-[#4FC3F7] font-serif drop-shadow-lg tracking-wider text-center">
+        <h1
+          className="text-4xl md:text-6xl font-bold text-transparent bg-clip-text font-serif drop-shadow-lg tracking-wider text-center"
+          style={{
+            backgroundImage:
+              'linear-gradient(90deg, var(--accent), var(--fg), var(--accent))',
+          }}
+        >
           Merry Christmas
         </h1>
       </header>
@@ -248,9 +254,9 @@ export const UIOverlay: React.FC<UIOverlayProps> = ({ mode, onToggle, onPhotosUp
         {/* Mode Toggle */}
         <button
           onClick={onToggle}
-          className="group px-6 py-3 border-2 border-[#4FC3F7] bg-black/70 backdrop-blur-md overflow-hidden transition-all duration-500 hover:shadow-[0_0_30px_#4FC3F7] hover:border-[#fff] hover:bg-[#4FC3F7]/20"
+          className="group px-6 py-3 border-2 border-[var(--accent)] bg-black/70 backdrop-blur-md overflow-hidden transition-all duration-500 hover:shadow-[0_0_30px_var(--accent)] hover:border-[#fff] hover:bg-[var(--accent-20)]"
         >
-          <span className="relative z-10 font-serif text-base md:text-lg text-[#4FC3F7] tracking-[0.1em] group-hover:text-white transition-colors whitespace-nowrap">
+          <span className="relative z-10 font-serif text-base md:text-lg text-[var(--accent)] tracking-[0.1em] group-hover:text-white transition-colors whitespace-nowrap">
             {mode === TreeMode.FORMED ? '✨ 释放魔法' : '🎄 重置圣诞树'}
           </span>
         </button>
@@ -261,9 +267,9 @@ export const UIOverlay: React.FC<UIOverlayProps> = ({ mode, onToggle, onPhotosUp
             <button
               onClick={onEnableGesture}
               disabled={isEnablingGesture}
-              className="group px-6 py-3 border-2 border-[#4FC3F7] bg-black/70 backdrop-blur-md overflow-hidden transition-all duration-500 hover:shadow-[0_0_30px_#4FC3F7] hover:border-[#fff] hover:bg-[#4FC3F7]/20 disabled:opacity-50 disabled:cursor-wait"
+              className="group px-6 py-3 border-2 border-[var(--accent)] bg-black/70 backdrop-blur-md overflow-hidden transition-all duration-500 hover:shadow-[0_0_30px_var(--accent)] hover:border-[#fff] hover:bg-[var(--accent-20)] disabled:opacity-50 disabled:cursor-wait"
             >
-              <span className="relative z-10 font-serif text-base md:text-lg text-[#4FC3F7] tracking-[0.1em] group-hover:text-white transition-colors whitespace-nowrap">
+              <span className="relative z-10 font-serif text-base md:text-lg text-[var(--accent)] tracking-[0.1em] group-hover:text-white transition-colors whitespace-nowrap">
                 {isEnablingGesture ? '加载手势中...' : '🖐 启用手势控制'}
               </span>
             </button>
@@ -288,9 +294,9 @@ export const UIOverlay: React.FC<UIOverlayProps> = ({ mode, onToggle, onPhotosUp
         {isSharedView && (
           <button
             onClick={handleCreateMine}
-            className="group px-6 py-3 border-2 border-[#4FC3F7] bg-black/70 backdrop-blur-md overflow-hidden transition-all duration-500 hover:shadow-[0_0_30px_#4FC3F7] hover:border-[#fff] hover:bg-[#4FC3F7]/20"
+            className="group px-6 py-3 border-2 border-[var(--accent)] bg-black/70 backdrop-blur-md overflow-hidden transition-all duration-500 hover:shadow-[0_0_30px_var(--accent)] hover:border-[#fff] hover:bg-[var(--accent-20)]"
           >
-            <span className="relative z-10 font-serif text-base md:text-lg text-[#4FC3F7] tracking-[0.1em] group-hover:text-white transition-colors whitespace-nowrap">
+            <span className="relative z-10 font-serif text-base md:text-lg text-[var(--accent)] tracking-[0.1em] group-hover:text-white transition-colors whitespace-nowrap">
               制作我的圣诞树
             </span>
           </button>
@@ -303,9 +309,9 @@ export const UIOverlay: React.FC<UIOverlayProps> = ({ mode, onToggle, onPhotosUp
             {!hasPhotos && (
               <button
                 onClick={handleUploadClick}
-                className="group px-6 py-3 border-2 border-[#4FC3F7] bg-black/70 backdrop-blur-md overflow-hidden transition-all duration-500 hover:shadow-[0_0_30px_#4FC3F7] hover:border-[#fff] hover:bg-[#4FC3F7]/20"
+                className="group px-6 py-3 border-2 border-[var(--accent)] bg-black/70 backdrop-blur-md overflow-hidden transition-all duration-500 hover:shadow-[0_0_30px_var(--accent)] hover:border-[#fff] hover:bg-[var(--accent-20)]"
               >
-                <span className="relative z-10 font-serif text-base md:text-lg text-[#4FC3F7] tracking-[0.1em] group-hover:text-white transition-colors whitespace-nowrap">
+                <span className="relative z-10 font-serif text-base md:text-lg text-[var(--accent)] tracking-[0.1em] group-hover:text-white transition-colors whitespace-nowrap">
                   上传照片
                 </span>
               </button>
@@ -317,9 +323,9 @@ export const UIOverlay: React.FC<UIOverlayProps> = ({ mode, onToggle, onPhotosUp
                 <button
                   onClick={handleShare}
                   disabled={isSharing}
-                  className="group px-6 py-3 border-2 border-[#4FC3F7] bg-black/70 backdrop-blur-md overflow-hidden transition-all duration-500 hover:shadow-[0_0_30px_#4FC3F7] hover:border-[#fff] hover:bg-[#4FC3F7]/20 disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="group px-6 py-3 border-2 border-[var(--accent)] bg-black/70 backdrop-blur-md overflow-hidden transition-all duration-500 hover:shadow-[0_0_30px_var(--accent)] hover:border-[#fff] hover:bg-[var(--accent-20)] disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  <span className="relative z-10 font-serif text-base md:text-lg text-[#4FC3F7] tracking-[0.1em] group-hover:text-white transition-colors whitespace-nowrap">
+                  <span className="relative z-10 font-serif text-base md:text-lg text-[var(--accent)] tracking-[0.1em] group-hover:text-white transition-colors whitespace-nowrap">
                     {uploadProgress || (isSharing ? '生成中...' : '生成分享链接')}
                   </span>
                 </button>
@@ -331,25 +337,25 @@ export const UIOverlay: React.FC<UIOverlayProps> = ({ mode, onToggle, onPhotosUp
 
             {/* Share Link Display - Show after link is generated */}
             {shareLink && (
-              <div className="bg-black/80 backdrop-blur-md border-2 border-[#4FC3F7] p-4 max-w-sm">
-                <p className="text-[#E0F4FF] font-serif text-sm mb-2">分享链接已生成</p>
+              <div className="bg-black/80 backdrop-blur-md border-2 border-[var(--accent)] p-4 max-w-sm">
+                <p className="text-[var(--fg)] font-serif text-sm mb-2">分享链接已生成</p>
                 <div className="flex items-center gap-2 mb-2">
                   <input
                     type="text"
                     value={shareLink}
                     readOnly
-                    className="flex-1 bg-black/50 text-[#4FC3F7] px-3 py-2 text-xs border border-[#4FC3F7]/30 font-mono"
+                    className="flex-1 bg-black/50 text-[var(--accent)] px-3 py-2 text-xs border border-[var(--accent-30)] font-mono"
                   />
                   <button
                     onClick={handleCopyLink}
-                    className="px-3 py-2 border border-[#4FC3F7] bg-[#4FC3F7]/10 hover:bg-[#4FC3F7]/20 transition-colors shrink-0"
+                    className="px-3 py-2 border border-[var(--accent)] bg-[var(--accent-10)] hover:bg-[var(--accent-20)] transition-colors shrink-0"
                   >
-                    <span className="text-[#4FC3F7] text-xs font-serif whitespace-nowrap">
+                    <span className="text-[var(--accent)] text-xs font-serif whitespace-nowrap">
                       {copied ? '✓ 已复制' : '复制'}
                     </span>
                   </button>
                 </div>
-                <p className="text-[#E0F4FF]/50 text-xs font-serif">
+                <p className="text-[var(--fg-50)] text-xs font-serif">
                   30天后过期
                 </p>
               </div>
@@ -362,17 +368,17 @@ export const UIOverlay: React.FC<UIOverlayProps> = ({ mode, onToggle, onPhotosUp
           onClick={onOpenSettings}
           aria-label="设置"
           title="设置"
-          className="w-12 h-12 rounded-full border-2 border-[#4FC3F7]/60 bg-black/70 backdrop-blur-md text-[#4FC3F7] text-xl transition-all duration-300 hover:border-[#fff] hover:bg-[#4FC3F7]/20 hover:shadow-[0_0_20px_#4FC3F7]"
+          className="w-12 h-12 rounded-full border-2 border-[var(--accent-60)] bg-black/70 backdrop-blur-md text-[var(--accent)] text-xl transition-all duration-300 hover:border-[#fff] hover:bg-[var(--accent-20)] hover:shadow-[0_0_20px_var(--accent)]"
         >
           ⚙
         </button>
       </div>
 
       {/* Decorative Corners */}
-      <div className="absolute top-8 left-8 w-16 h-16 border-t-2 border-l-2 border-[#4FC3F7] opacity-50"></div>
-      <div className="absolute top-8 right-8 w-16 h-16 border-t-2 border-r-2 border-[#4FC3F7] opacity-50"></div>
-      <div className="absolute bottom-8 left-8 w-16 h-16 border-b-2 border-l-2 border-[#4FC3F7] opacity-50"></div>
-      <div className="absolute bottom-8 right-8 w-16 h-16 border-b-2 border-r-2 border-[#4FC3F7] opacity-50"></div>
+      <div className="absolute top-8 left-8 w-16 h-16 border-t-2 border-l-2 border-[var(--accent)] opacity-50"></div>
+      <div className="absolute top-8 right-8 w-16 h-16 border-t-2 border-r-2 border-[var(--accent)] opacity-50"></div>
+      <div className="absolute bottom-8 left-8 w-16 h-16 border-b-2 border-l-2 border-[var(--accent)] opacity-50"></div>
+      <div className="absolute bottom-8 right-8 w-16 h-16 border-b-2 border-r-2 border-[var(--accent)] opacity-50"></div>
     </div>
   );
 };

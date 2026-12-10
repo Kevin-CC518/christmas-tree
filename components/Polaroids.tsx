@@ -20,6 +20,87 @@ interface PhotoData {
   speed: number;
 }
 
+interface CachedTexture {
+  texture: THREE.Texture;
+  lastUsed: number;
+  refs: number;
+}
+
+interface PendingLoad {
+  onLoad: (texture: THREE.Texture) => void;
+  onError: () => void;
+}
+
+const MAX_CACHED_TEXTURES = 50;
+const textureCache = new Map<string, CachedTexture>();
+const pendingLoads = new Map<string, PendingLoad[]>();
+
+function evictTextures() {
+  while (textureCache.size > MAX_CACHED_TEXTURES) {
+    let oldestKey: string | null = null;
+    let oldest = Infinity;
+    for (const [key, entry] of textureCache) {
+      if (entry.refs > 0) continue;
+      if (entry.lastUsed < oldest) {
+        oldest = entry.lastUsed;
+        oldestKey = key;
+      }
+    }
+    if (!oldestKey) break;
+    textureCache.get(oldestKey)?.texture.dispose();
+    textureCache.delete(oldestKey);
+  }
+}
+
+function acquireTexture(
+  url: string,
+  onLoad: (texture: THREE.Texture) => void,
+  onError: () => void
+) {
+  const cached = textureCache.get(url);
+  if (cached) {
+    cached.refs++;
+    cached.lastUsed = performance.now();
+    onLoad(cached.texture);
+    return;
+  }
+
+  const pending = pendingLoads.get(url);
+  if (pending) {
+    pending.push({ onLoad, onError });
+    return;
+  }
+
+  pendingLoads.set(url, [{ onLoad, onError }]);
+  const loader = new THREE.TextureLoader();
+  loader.load(
+    url,
+    (loadedTex) => {
+      loadedTex.colorSpace = THREE.SRGBColorSpace;
+      const waiters = pendingLoads.get(url) ?? [];
+      pendingLoads.delete(url);
+      textureCache.set(url, { texture: loadedTex, lastUsed: performance.now(), refs: waiters.length });
+      evictTextures();
+      waiters.forEach((waiter) => waiter.onLoad(loadedTex));
+    },
+    undefined,
+    (err) => {
+      console.warn(`Failed to load image: ${url}`, err);
+      const waiters = pendingLoads.get(url) ?? [];
+      pendingLoads.delete(url);
+      waiters.forEach((waiter) => waiter.onError());
+    }
+  );
+}
+
+function releaseTexture(url: string) {
+  const cached = textureCache.get(url);
+  if (!cached) return;
+  cached.refs = Math.max(0, cached.refs - 1);
+  cached.lastUsed = performance.now();
+  evictTextures();
+}
+
 interface PolaroidItemMeshProps {
   data: PhotoData;
   mode: TreeMode;
@@ -32,25 +113,21 @@ const PolaroidItemMesh: React.FC<PolaroidItemMeshProps> = ({ data, mode }) => {
 
   useEffect(() => {
     let cancelled = false;
-    const loader = new THREE.TextureLoader();
-    loader.load(
+    acquireTexture(
       data.url,
       (loadedTex) => {
         if (cancelled) return;
-        loadedTex.colorSpace = THREE.SRGBColorSpace;
         setTexture(loadedTex);
         setError(false);
       },
-      undefined,
-      (err) => {
+      () => {
         if (cancelled) return;
-        console.warn(`Failed to load image: ${data.url}`, err);
         setError(true);
       }
     );
     return () => {
       cancelled = true;
-      if (texture) texture.dispose();
+      releaseTexture(data.url);
     };
   }, [data.url]);
 

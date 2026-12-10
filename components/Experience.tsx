@@ -27,6 +27,8 @@ interface ExperienceProps {
   particleCount?: number;
   postprocessing?: boolean;
   theme: ThemePalette;
+  mouseGesturesEnabled?: boolean;
+  frameRateLimited?: boolean;
   controlsApiRef?: React.RefObject<CameraControlsApi | null>;
 }
 
@@ -111,6 +113,8 @@ export const Experience: React.FC<ExperienceProps> = ({
   particleCount,
   postprocessing = true,
   theme,
+  mouseGesturesEnabled = true,
+  frameRateLimited = false,
   controlsApiRef,
 }) => {
   const controlsRef = useRef<any>(null);
@@ -235,9 +239,9 @@ export const Experience: React.FC<ExperienceProps> = ({
         maxPolarAngle={CAMERA.MAX_POLAR}
         minDistance={CAMERA.MIN_DISTANCE}
         maxDistance={CAMERA.MAX_DISTANCE}
-        enableDamping
+        enableDamping={!frameRateLimited}
         dampingFactor={0.05}
-        enabled={true}
+        enabled={mouseGesturesEnabled}
       />
 
       <ambientLight intensity={0.25} color={theme.ambient} />
