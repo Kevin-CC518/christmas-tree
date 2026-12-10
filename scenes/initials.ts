@@ -13,7 +13,7 @@ interface Point {
   y: number;
 }
 
-function sampleText(text: string): Point[] {
+export function sampleText(text: string): Point[] {
   if (typeof document === 'undefined') return [];
 
   const canvas = document.createElement('canvas');

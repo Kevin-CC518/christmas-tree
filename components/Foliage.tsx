@@ -97,18 +97,19 @@ export const Foliage: React.FC<FoliageProps> = ({ mode, count = FOLIAGE.PARTICLE
   const meshRef = useRef<THREE.Points>(null);
   const progressRef = useRef(0);
 
+  const definition = getScene(sceneId);
   const { chaosPositions, targetPositions, randoms } = useMemo(
-    () => getScene(sceneId).buildShape({ count, text: sceneText }),
-    [sceneId, count, sceneText]
+    () => definition.buildShape({ count, text: sceneText }),
+    [definition, count, sceneText]
   );
 
   const uniforms = useMemo(() => ({
     uTime: { value: 0 },
     uProgress: { value: 0 },
-    uSilver: { value: new THREE.Color(theme.silver) },
-    uIce: { value: new THREE.Color(theme.ice) },
-    uSapphire: { value: new THREE.Color(theme.sapphire) },
-  }), [theme]);
+    uSilver: { value: new THREE.Color(definition.particlePalette?.silver ?? theme.silver) },
+    uIce: { value: new THREE.Color(definition.particlePalette?.ice ?? theme.ice) },
+    uSapphire: { value: new THREE.Color(definition.particlePalette?.sapphire ?? theme.sapphire) },
+  }), [theme, definition]);
 
   useFrame((state, delta) => {
     if (!meshRef.current) return;

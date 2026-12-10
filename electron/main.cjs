@@ -425,6 +425,9 @@ function createTray() {
           { label: '名字纪念日', type: 'radio', checked: scene === 'initials', click: () => updateSetting('scene', 'initials') },
           { label: '全家福之家', type: 'radio', checked: scene === 'family-home', click: () => updateSetting('scene', 'family-home') },
           { label: '城市天际线', type: 'radio', checked: scene === 'skyline', click: () => updateSetting('scene', 'skyline') },
+          { label: '福字烟花', type: 'radio', checked: scene === 'spring', click: () => updateSetting('scene', 'spring') },
+          { label: '月兔桂影', type: 'radio', checked: scene === 'moon', click: () => updateSetting('scene', 'moon') },
+          { label: '生日蛋糕', type: 'radio', checked: scene === 'birthday', click: () => updateSetting('scene', 'birthday') },
         ],
       },
       {

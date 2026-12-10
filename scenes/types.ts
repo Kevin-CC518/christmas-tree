@@ -12,6 +12,12 @@ export type SceneSetting = 'auto' | SceneId;
 
 export type SceneCategory = 'memory' | 'festival' | 'city' | 'abstract';
 
+export interface SceneParticlePalette {
+  silver: string;
+  ice: string;
+  sapphire: string;
+}
+
 export interface SceneShape {
   chaosPositions: Float32Array;
   targetPositions: Float32Array;
@@ -27,5 +33,6 @@ export interface SceneDefinition {
   id: SceneId;
   name: string;
   category: SceneCategory;
+  particlePalette?: SceneParticlePalette;
   buildShape: (ctx: SceneBuildContext) => SceneShape;
 }

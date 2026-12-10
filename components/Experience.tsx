@@ -8,7 +8,10 @@ import { Foliage } from './Foliage';
 import { Ornaments } from './Ornaments';
 import { Polaroids } from './Polaroids';
 import { FamilyHome } from './FamilyHome';
+import { BirthdayCake } from './BirthdayCake';
+import { MoonFestival } from './MoonFestival';
 import { SkylineCity } from './SkylineCity';
+import { SpringFestival } from './SpringFestival';
 import { TreeStar } from './TreeStar';
 import { TreeMode, type CameraControlsApi } from '../types';
 import { CAMERA, FOLIAGE as FOILAGE_CONFIG, type ThemePalette } from '../constants';
@@ -268,6 +271,9 @@ export const Experience: React.FC<ExperienceProps> = ({
         <Foliage mode={mode} count={particleCount ?? FOILAGE_CONFIG.PARTICLE_COUNT} theme={theme} sceneId={sceneId} sceneText={sceneText} />
         {sceneId === 'family-home' && <FamilyHome mode={mode} photos={uploadedPhotos} />}
         {sceneId === 'skyline' && <SkylineCity mode={mode} cityId={cityId} />}
+        {sceneId === 'spring' && <SpringFestival mode={mode} />}
+        {sceneId === 'moon' && <MoonFestival mode={mode} />}
+        {sceneId === 'birthday' && <BirthdayCake mode={mode} />}
         {sceneId === 'christmas' && (
           <>
             <Ornaments mode={mode} theme={theme} />
